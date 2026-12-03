@@ -62,6 +62,13 @@ public class BiAppUser {
   @Column(name = "verified_at")
   private OffsetDateTime verifiedAt;
 
+  /**
+   * The day real accounting started (V1.34.0): the first time the customer allowed SMS insights.
+   * Bank SMS dated before it are never stored. Null for accounts that had data before V1.34.0.
+   */
+  @Column(name = "tracking_started_on")
+  private java.time.LocalDate trackingStartedOn;
+
   @Column(name = "created_at", nullable = false)
   private OffsetDateTime createdAt;
 

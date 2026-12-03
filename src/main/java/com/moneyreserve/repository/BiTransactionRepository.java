@@ -61,6 +61,9 @@ public interface BiTransactionRepository extends JpaRepository<BiTransaction, UU
 
   boolean existsByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 
+  /** Whether the customer has any transaction at all, deleted or not (V1.34.0 tracking start). */
+  boolean existsByUserId(UUID userId);
+
   Optional<BiTransaction> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 
   /**

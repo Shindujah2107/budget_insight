@@ -119,6 +119,8 @@ public class DataRightsServiceImpl implements DataRightsService {
           new CustomerTable("recategoriseMoves", "BiRecategoriseMove", BY_USER, false),
           // The customer's own "always use this category for this merchant" choices (V1.17.0).
           new CustomerTable("merchantChoices", "BiUserMerchantCategory", BY_USER, true),
+          // Starting picture (V1.34.0): summary numbers from before tracking started.
+          new CustomerTable("startingPicture", "BiStartingPicture", BY_USER, true),
           // Parents last.
           new CustomerTable("transactions", "BiTransaction", BY_USER, true),
           new CustomerTable("accounts", "BiAccount", BY_USER, true),

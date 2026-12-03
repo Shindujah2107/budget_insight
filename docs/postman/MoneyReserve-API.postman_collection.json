@@ -2688,6 +2688,47 @@
           ]
         },
         {
+          "name": "M8 Suggested by customers (their own shop choices)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/admin/config/merchant-rules/customer-suggestions?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "admin",
+                "config",
+                "merchant-rules",
+                "customer-suggestions"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "V1.35.0: shops customers put in a category themselves (Use this for every payment from ...), as [{merchant, categoryCode, categoryName, agreeing, choosing, nowCategory}]. Only shops at least k customers chose for (the merchant privacy threshold), only a real majority, never Other, and not when the rules already agree. Counts only. Approving is done by creating a rule (still needs publishing); nothing changes automatically."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('data is a list', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "M2 Merchant rule (detail)",
           "request": {
             "method": "GET",
@@ -4078,6 +4119,113 @@
               "path": ["api", "insights", "admin", "recategorise", "runs", "{{runId}}", "undo"]
             },
             "description": "Super Admin. Puts back payments still where the run left them (restored); ones changed since are skipped. 409 MR.ADM.E.024 when already undone."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Starting picture (V1.34.0)",
+      "item": [
+        {
+          "name": "The customer's starting picture",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/starting-picture",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "starting-picture"
+              ]
+            },
+            "description": "The usual month from the three months before tracking started (data is null when none was built yet)."
+          }
+        },
+        {
+          "name": "Build the starting picture once",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/starting-picture",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "starting-picture"
+              ]
+            },
+            "description": "Figures the phone read from the bank SMS before the tracking start (amount, direction, date, bank, type, merchant). Used once for the summary and not stored. A second call returns the first picture. 409 MR.ING.E.006 without a tracking start.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [{\"amount\": 12500.0, \"direction\": \"DEBIT\", \"txnDate\": \"2026-10-12\", \"bankCode\": \"7083\", \"messageType\": \"CARD_PURCHASE\", \"merchant\": \"Keells Super\"}]}"
+            }
+          }
+        },
+        {
+          "name": "Set the first budget (first-month rule)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/starting-picture/budget",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "starting-picture",
+                "budget"
+              ]
+            },
+            "description": "Tracking started before the 10th: that month reduced to the days left, plus the next month in full. From the 10th: the next month in full.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"monthlyBudget\": 140000, \"categoryLimits\": [{\"categoryCode\": \"GROCERIES\", \"limitAmount\": 33000}]}"
+            }
+          }
+        },
+        {
+          "name": "Plan a month (V1.35.0)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/budget/plan?period=2027-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "budget",
+                "plan"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "2027-01"
+                }
+              ]
+            },
+            "description": "The New month review: last month at a glance, the suggested total (median of the recent months with spending, nearest 5,000, never below the bills; none with fewer than two months) and category limits (median + 10%, rounded up to 500; last month's limits pre-selected)."
           }
         }
       ]

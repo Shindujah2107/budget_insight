@@ -72,6 +72,7 @@ public class InsightsController {
   private final InsightsQueryService queries;
   private final RecommendationService recommendations;
   private final BudgetService budgets;
+  private final com.moneyreserve.service.impl.BudgetPlanService plans;
 
   @Operation(summary = "Monthly budget summary: ring, target, utilisation and days text")
   @GetMapping("/summary")
@@ -111,6 +112,22 @@ public class InsightsController {
       return notImplemented();
     }
     return ok(budgets.get(caller, parseMonth(period)));
+  }
+
+  @Operation(summary = "The plan for a month: last month at a glance, the suggested total and category limits")
+  @GetMapping("/budget/plan")
+  public ResponseEntity<?> getBudgetPlan(
+      @AuthenticationPrincipal Caller caller, @RequestParam(required = false) String period) {
+
+    requireCaller(caller);
+    ResponseEntity<?> unavailable = featureGuard();
+    if (unavailable != null) {
+      return unavailable;
+    }
+    if (!budgetReleased()) {
+      return notImplemented();
+    }
+    return ok(plans.plan(caller, parseMonth(period)));
   }
 
   @Operation(summary = "Set or replace the monthly target and category limits for a period")

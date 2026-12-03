@@ -73,6 +73,13 @@ public class InsightsAdminMerchantRuleController {
     return AdminHttp.ok(rules.uncategorised(limit));
   }
 
+  @Operation(summary = "Shops customers categorised themselves, majority choice and counts, to approve as rules")
+  @GetMapping("/merchant-rules/customer-suggestions")
+  public ResponseEntity<ApiResponse<List<com.moneyreserve.dto.AdminCustomerSuggestion>>> customerSuggestions(
+      @RequestParam(defaultValue = "50") int limit) {
+    return AdminHttp.ok(rules.customerSuggestions(limit));
+  }
+
   @Operation(summary = "One merchant rule with its stored pattern and priority (Advanced settings)")
   @GetMapping("/merchant-rules/{id}")
   public ResponseEntity<ApiResponse<AdminMerchantRuleItem>> get(@PathVariable UUID id) {

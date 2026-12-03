@@ -44,4 +44,11 @@ public class ConsentResponse {
 
   private OffsetDateTime grantedAt;
   private OffsetDateTime withdrawnAt;
+
+  /**
+   * The day real accounting started for this customer (V1.34.0, the first SMS consent), or absent
+   * for an account that had data before it. Bank SMS dated earlier are only read once, on the
+   * phone, for the starting picture.
+   */
+  private java.time.LocalDate trackingStartedOn;
 }

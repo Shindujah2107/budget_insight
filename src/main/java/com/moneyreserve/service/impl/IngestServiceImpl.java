@@ -99,6 +99,7 @@ public class IngestServiceImpl implements IngestService {
 
   private final IngestRateLimiter rateLimiter;
   private final BiTransactionRepository transactions;
+  private final com.moneyreserve.repository.BiAppUserRepository users;
   private final BiAccountRepository accounts;
   private final BiInsightCacheRepository caches;
   private final BiDeviceSyncStateRepository syncStates;
@@ -259,6 +260,20 @@ public class IngestServiceImpl implements IngestService {
 
   private List<Prepared> guardAndNormalise(
       Caller caller, List<IngestMessage> messages, String deviceId, IngestResultItem[] results) {
+    return guardAndNormalise(caller, messages, deviceId, results, trackingStart(caller.userId()));
+  }
+
+  /** The customer's tracking start (V1.34.0), or null when there is none (no cut-off). */
+  private LocalDate trackingStart(java.util.UUID userId) {
+    return users.findById(userId).map(com.moneyreserve.domain.BiAppUser::getTrackingStartedOn).orElse(null);
+  }
+
+  private List<Prepared> guardAndNormalise(
+      Caller caller,
+      List<IngestMessage> messages,
+      String deviceId,
+      IngestResultItem[] results,
+      LocalDate trackingStart) {
 
     LocalDate today = LocalDate.now(properties.zoneId());
     List<Prepared> prepared = new ArrayList<>(messages.size());
@@ -289,8 +304,10 @@ public class IngestServiceImpl implements IngestService {
                 PayloadNormaliser.direction(message.getDirection()),
                 PayloadNormaliser.requireCurrency(message.getCurrency(), properties.getCurrency()),
                 PayloadNormaliser.requireAmount(message.getAmount()),
-                PayloadNormaliser.requireUsableDate(
-                    message.getTxnDate(), today, properties.getLookbackMonths()),
+                requireTracked(
+                    PayloadNormaliser.requireUsableDate(
+                        message.getTxnDate(), today, properties.getLookbackMonths()),
+                    trackingStart),
                 PayloadNormaliser.merchant(message.getMerchant()),
                 PayloadNormaliser.maskedTail(message.getMaskedTail()),
                 message.getParserTemplateId(),
@@ -315,6 +332,18 @@ public class IngestServiceImpl implements IngestService {
       }
     }
     return prepared;
+  }
+
+  /**
+   * Bank SMS dated before the customer's tracking start (V1.34.0) are never stored: they only feed
+   * the one-time starting picture, read on the phone. The device records the refusal and does not
+   * send them again.
+   */
+  private static LocalDate requireTracked(LocalDate txnDate, LocalDate trackingStart) {
+    if (trackingStart != null && txnDate != null && txnDate.isBefore(trackingStart)) {
+      throw new BudgetInsightsException(ErrorCode.INSIGHTS_BEFORE_TRACKING_START);
+    }
+    return txnDate;
   }
 
   /**

@@ -69,6 +69,7 @@ class IngestServiceImplTest {
   @Mock private CategorisationService categorisation;
   @Mock private BudgetAlertService budgetAlerts;
   @Mock private BiTransactionRepository transactions;
+  @Mock private com.moneyreserve.repository.BiAppUserRepository users;
   @Mock private BiAccountRepository accounts;
   @Mock private BiInsightCacheRepository caches;
   @Mock private BiDeviceSyncStateRepository syncStates;
@@ -101,6 +102,7 @@ class IngestServiceImplTest {
         budgetAlerts,
         limiter,
         transactions,
+        users,
         accounts,
         caches,
         syncStates,

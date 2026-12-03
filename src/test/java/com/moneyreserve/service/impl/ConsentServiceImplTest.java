@@ -59,7 +59,13 @@ class ConsentServiceImplTest {
   void setUp() {
     properties = new InsightsProperties();
     properties.getConsent().setVersion(CURRENT);
-    service = new ConsentServiceImpl(properties, consents, compliance);
+    service =
+        new ConsentServiceImpl(
+            properties,
+            consents,
+            org.mockito.Mockito.mock(com.moneyreserve.repository.BiAppUserRepository.class),
+            org.mockito.Mockito.mock(com.moneyreserve.repository.BiTransactionRepository.class),
+            compliance);
   }
 
   // ---------------------------------------------------------------------------------

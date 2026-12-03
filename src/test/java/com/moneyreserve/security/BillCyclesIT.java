@@ -235,7 +235,7 @@ class BillCyclesIT {
     BiBillCycle paidCycle = own.stream().filter(c -> c.getDueOn().equals(today)).findFirst().orElseThrow();
     assertEquals(BillCycleStatus.PAID, paidCycle.getStatus());
     assertTrue(paidCycle.getTransactionId() != null);
-    assertEquals(today.plusMonths(1), userBills.findById(UUID.fromString(bill)).orElseThrow().getNextDueOn(), "moved on once");
+    assertEquals(nextMonthly(today), userBills.findById(UUID.fromString(bill)).orElseThrow().getNextDueOn(), "moved on once");
   }
 
   @Test
@@ -248,7 +248,7 @@ class BillCyclesIT {
       assertEquals(200, r.getStatusCode().value(), r.getBody());
     }
     assertEquals(1, rows(user));
-    assertEquals(today.plusMonths(1), userBills.findById(UUID.fromString(bill)).orElseThrow().getNextDueOn());
+    assertEquals(nextMonthly(today), userBills.findById(UUID.fromString(bill)).orElseThrow().getNextDueOn());
   }
 
   @Test
@@ -275,8 +275,8 @@ class BillCyclesIT {
     paid(user, bill, "\"dueOn\":\"" + today + "\"");
     JsonNode stale = paid(user, bill, "\"dueOn\":\"" + today + "\"");
     assertTrue(stale.path("alreadyPaid").asBoolean());
-    assertEquals(today.plusMonths(1).toString(), stale.path("bill").path("nextDueOn").asText());
-    BiBillCycle next = cycles.findByUserBillIdAndDueOn(UUID.fromString(bill), today.plusMonths(1)).orElseThrow();
+    assertEquals(nextMonthly(today).toString(), stale.path("bill").path("nextDueOn").asText());
+    BiBillCycle next = cycles.findByUserBillIdAndDueOn(UUID.fromString(bill), nextMonthly(today)).orElseThrow();
     assertEquals(BillCycleStatus.DUE, next.getStatus(), "next month untouched");
     assertEquals(1, rows(user));
   }
@@ -481,7 +481,7 @@ class BillCyclesIT {
     String bill = bill(user, "2500", today);
     tx.executeWithoutResult(s -> billService.refresh(user, today.plusDays(11)));
     assertEquals(BillCycleStatus.NOT_CONFIRMED, cycles.findByUserBillIdAndDueOn(UUID.fromString(bill), today).orElseThrow().getStatus());
-    assertEquals(today.plusMonths(1), userBills.findById(UUID.fromString(bill)).orElseThrow().getNextDueOn());
+    assertEquals(nextMonthly(today), userBills.findById(UUID.fromString(bill)).orElseThrow().getNextDueOn());
     // Within the asking days nothing changes.
     UUID other = consented();
     String b2 = bill(other, "2500", today);
@@ -577,5 +577,15 @@ class BillCyclesIT {
             + "\",\"categoryId\":\"" + dining + "\",\"clientRef\":\"lunch-" + UUID.randomUUID() + "\",\"paymentSource\":\"CASH_WALLET\"}";
     assertEquals(201, call(user, HttpMethod.POST, "/transactions", lunch).getStatusCode().value());
     assertEquals("9300.00", data(call(user, HttpMethod.GET, "/cash-wallet?currency=LKR", null)).path("balance").asText());
+  }
+
+  /**
+   * The next monthly due date as the app moves a bill on: one month later, except that a bill due
+   * on the last day of a month stays on the last day (30 Nov → 31 Dec, 31 Jan → 28/29 Feb).
+   * Written out here so the tests hold on every day of the year, month ends included.
+   */
+  private static java.time.LocalDate nextMonthly(java.time.LocalDate due) {
+    java.time.LocalDate next = due.plusMonths(1);
+    return due.getDayOfMonth() == due.lengthOfMonth() ? next.withDayOfMonth(next.lengthOfMonth()) : next;
   }
 }

@@ -40,6 +40,13 @@ public class InsightsProperties {
   private int lookbackMonths = 6;
 
   /**
+   * Real accounting starts at a customer's first SMS consent (V1.34.0): that day is kept on the
+   * account and earlier bank SMS are never stored. Off only in the automated tests, where fixtures
+   * ingest older dates.
+   */
+  private boolean trackingStart = true;
+
+  /**
    * Currency every Insights figure is expressed in.
    *
    * <p>Single-currency by design in v1. A customer whose bank messages arrive in more than one
@@ -599,6 +606,13 @@ public class InsightsProperties {
     /** Merchant names and impact counts use only merchants seen for this many customers (min 5). */
     private int merchantMinCustomers = 5;
 
+    /**
+     * Test servers only: lets {@link #merchantMinCustomers} go below 5 (down to 1), so a handful of
+     * testers can see their own shop names in the admin lists. Off by default; never on in
+     * production, where a rare shop name could point at one person's spending.
+     */
+    private boolean lowMerchantThresholdAllowed = false;
+
     /** Icon keys the mobile app ships (the V1.0.1 set); a category must use one of them. */
     private List<String> iconKeys =
         new ArrayList<>(
@@ -649,7 +663,7 @@ public class InsightsProperties {
                 "7278", "Sampath Bank"));
 
     public int effectiveMerchantMinCustomers() {
-      return Math.max(5, merchantMinCustomers);
+      return Math.max(lowMerchantThresholdAllowed ? 1 : 5, merchantMinCustomers);
     }
   }
 }

@@ -82,6 +82,7 @@ public class AdminMerchantRuleServiceImpl implements AdminMerchantRuleService {
   private final AdminDrafts drafts;
   private final AdminUsageCounts usage;
   private final BiTransactionRepository transactions;
+  private final com.moneyreserve.repository.BiUserMerchantCategoryRepository userChoices;
   private final InsightsProperties properties;
   private final MerchantRuleMatcher matcher = new MerchantRuleMatcher();
   private final ExecutorService impactPool = Executors.newFixedThreadPool(2);
@@ -543,6 +544,83 @@ public class AdminMerchantRuleServiceImpl implements AdminMerchantRuleService {
       }
     }
     return new Impact("30d", would, inOther, k);
+  }
+
+  // --- Customers' own choices, as suggestions (V1.35.0) -----------------------------------------
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<com.moneyreserve.dto.AdminCustomerSuggestion> customerSuggestions(int limit) {
+    int k = properties.getAdmin().effectiveMerchantMinCustomers();
+    List<Item<AdminCategoryState>> categories = view.categories();
+    Map<UUID, Item<AdminCategoryState>> categoryById = AdminEffectiveView.byId(categories);
+    UUID other =
+        categories.stream()
+            .filter(c -> AdminCategoryState.OTHER.equals(c.effective().code()))
+            .map(Item::id)
+            .findFirst()
+            .orElse(null);
+
+    // merchant → (category → customers); a customer has one choice per shop, so the sum is the
+    // number of customers who chose anything for it.
+    Map<String, Map<UUID, Long>> byMerchant = new HashMap<>();
+    for (Object[] row : userChoices.countChoicesByMerchantAndCategory()) {
+      String merchant = (String) row[0];
+      UUID category = (UUID) row[1];
+      if (merchant == null || category == null) continue;
+      byMerchant.computeIfAbsent(merchant, m -> new HashMap<>()).merge(category, ((Number) row[2]).longValue(), Long::sum);
+    }
+
+    List<Ranked> live = new ArrayList<>();
+    for (Item<AdminMerchantRuleState> r : view.merchantRules()) {
+      if (r.survives() && r.effective().active()) {
+        live.add(new Ranked(r.id(), r.effective()));
+      }
+    }
+
+    List<com.moneyreserve.dto.AdminCustomerSuggestion> out = new ArrayList<>();
+    for (Map.Entry<String, Map<UUID, Long>> e : byMerchant.entrySet()) {
+      long choosing = e.getValue().values().stream().mapToLong(Long::longValue).sum();
+      if (choosing < k) continue; // privacy: too few customers to show the name at all
+      Map.Entry<UUID, Long> top =
+          e.getValue().entrySet().stream()
+              .filter(c -> activeCategory(categoryById, c.getKey()))
+              .max(Map.Entry.<UUID, Long>comparingByValue().thenComparing(c -> c.getKey().toString()))
+              .orElse(null);
+      // A suggestion needs a real majority, and is never "put it in Other".
+      if (top == null || top.getValue() * 2 <= choosing || top.getKey().equals(other)) continue;
+      Ranked hit =
+          matcher
+              .ranked(
+                  live,
+                  r -> r.state().priority(),
+                  r -> MatchType.valueOf(r.state().matchType()),
+                  r -> r.state().pattern(),
+                  e.getKey(),
+                  TIE_BREAK)
+              .stream()
+              .map(MerchantRuleMatcher.Match::rule)
+              .filter(c -> activeCategory(categoryById, c.state().categoryId()))
+              .findFirst()
+              .orElse(null);
+      UUID now = hit == null ? other : hit.state().categoryId();
+      if (top.getKey().equals(now)) continue; // the rules already agree: nothing to approve
+      AdminCategoryState chosen = categoryById.get(top.getKey()).effective();
+      String nowCode =
+          now == null || categoryById.get(now) == null ? AdminCategoryState.OTHER : categoryById.get(now).effective().code();
+      out.add(
+          new com.moneyreserve.dto.AdminCustomerSuggestion(
+              e.getKey(), chosen.code(), chosen.nameEn(), top.getValue(), choosing, nowCode));
+    }
+    out.sort(
+        Comparator.comparingLong(com.moneyreserve.dto.AdminCustomerSuggestion::choosing)
+            .reversed()
+            .thenComparing(com.moneyreserve.dto.AdminCustomerSuggestion::merchant));
+    int max = Math.min(Math.max(1, limit), MAX_PAGE_SIZE);
+    List<com.moneyreserve.dto.AdminCustomerSuggestion> shown = out.size() > max ? out.subList(0, max) : out;
+    // Counts only: shop names are never logged.
+    log.info("bi-admin customer suggestions listed count={} k={}", shown.size(), k);
+    return List.copyOf(shown);
   }
 
   // --- L5 uncategorised report --------------------------------------------------------------------

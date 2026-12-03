@@ -45,6 +45,8 @@ public class ConsentServiceImpl implements ConsentService {
 
   private final InsightsProperties properties;
   private final BiConsentRepository consents;
+  private final com.moneyreserve.repository.BiAppUserRepository users;
+  private final com.moneyreserve.repository.BiTransactionRepository transactions;
   private final InsightsComplianceService compliance;
 
   // ---------------------------------------------------------------------------------
@@ -70,7 +72,7 @@ public class ConsentServiceImpl implements ConsentService {
           "Insights consent re-grant ignored userId={}: already in force at version {}",
           caller.userId(),
           version);
-      return toResponse(latest.get());
+      return tracked(toResponse(latest.get()), userId);
     }
 
     BiConsent granted = new BiConsent();
@@ -82,11 +84,12 @@ public class ConsentServiceImpl implements ConsentService {
     BiConsent saved = consents.save(granted);
 
     compliance.raiseConsentChange(ComplianceEventType.CONSENT_GRANTED, null);
+    startTracking(userId);
 
     // Version and channel only. The policy hash is not secret, but it is evidence, and evidence
     // belongs in the table that is retained for it rather than in an application log that is not.
     log.info("Insights consent granted userId={} version={} via {}", caller.userId(), version, channel);
-    return toResponse(saved);
+    return tracked(toResponse(saved), userId);
   }
 
   // ---------------------------------------------------------------------------------
@@ -101,7 +104,7 @@ public class ConsentServiceImpl implements ConsentService {
         "Insights consent read userId={} state={}",
         caller.userId(),
         latest.map(c -> c.isActive() ? "ACTIVE v" + c.getConsentVersion() : "WITHDRAWN").orElse("NEVER_GRANTED"));
-    return latest.map(this::toResponse).orElseGet(this::neverGranted);
+    return tracked(latest.map(this::toResponse).orElseGet(this::neverGranted), caller.userId());
   }
 
   // ---------------------------------------------------------------------------------
@@ -218,6 +221,33 @@ public class ConsentServiceImpl implements ConsentService {
 
   private String currentVersion() {
     return properties.getConsent().getVersion();
+  }
+
+  /**
+   * Real accounting starts the first time a customer allows SMS insights (V1.34.0): that day is
+   * kept on the account and never moves (withdrawing and allowing again, a new phone or a
+   * reinstall keep it). An account that already has transactions keeps no start date, so nothing
+   * it recorded before V1.34.0 is cut off.
+   */
+  private void startTracking(UUID userId) {
+    if (!properties.isTrackingStart()) {
+      return;
+    }
+    users
+        .findById(userId)
+        .filter(u -> u.getTrackingStartedOn() == null)
+        .filter(u -> !transactions.existsByUserId(userId))
+        .ifPresent(
+            u -> {
+              u.setTrackingStartedOn(java.time.LocalDate.now(properties.zoneId()));
+              users.save(u);
+              log.info("Insights tracking started userId={} on {}", userId, u.getTrackingStartedOn());
+            });
+  }
+
+  private ConsentResponse tracked(ConsentResponse response, UUID userId) {
+    users.findById(userId).ifPresent(u -> response.setTrackingStartedOn(u.getTrackingStartedOn()));
+    return response;
   }
 
   private ConsentResponse neverGranted() {

@@ -45,6 +45,18 @@ public enum ErrorCode {
       HttpStatus.BAD_REQUEST,
       "This message could not be read. Please try again later."),
 
+  // Per message inside a batch, like MR.ING.E.004: a bank SMS dated before the day the customer
+  // started tracking (V1.34.0). Older messages only feed the starting picture, never the ledger.
+  INSIGHTS_BEFORE_TRACKING_START(
+      "MR.ING.E.005",
+      HttpStatus.BAD_REQUEST,
+      "This message is from before you started tracking."),
+  // The starting picture needs a tracking start (first SMS consent on V1.34.0 or later).
+  INSIGHTS_STARTING_PICTURE_UNAVAILABLE(
+      "MR.ING.E.006",
+      HttpStatus.CONFLICT,
+      "A starting picture is only made when you first allow SMS insights."),
+
   // Reference sync
   INSIGHTS_TEMPLATE_VERSION_STALE(
       "MR.REF.E.001",

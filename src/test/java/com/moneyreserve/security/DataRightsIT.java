@@ -110,6 +110,7 @@ class DataRightsIT {
           new Owned("BiBillCycle", BY_USER),
           new Owned("BiAskMrWorth", BY_USER),
           new Owned("BiRecategoriseMove", BY_USER),
+          new Owned("BiStartingPicture", BY_USER),
           new Owned("BiCashWallet", BY_USER),
           new Owned("BiCashWalletEntry", BY_USER),
           new Owned("BiCashWalletOperation", BY_USER),
@@ -199,6 +200,7 @@ class DataRightsIT {
   @Autowired private com.moneyreserve.repository.BiUserBillRepository userBills;
   @Autowired private com.moneyreserve.repository.BiBillCycleRepository billCycles;
   @Autowired private com.moneyreserve.repository.BiAskMrWorthRepository askMrWorth;
+  @Autowired private com.moneyreserve.repository.BiStartingPictureRepository startingPictures;
   @Autowired private com.moneyreserve.repository.BiRecategoriseRunRepository resortRuns;
   @Autowired private com.moneyreserve.repository.BiRecategoriseMoveRepository resortMoves;
   @Autowired private com.moneyreserve.repository.BiCashWalletRepository cashWallets;
@@ -651,6 +653,15 @@ class DataRightsIT {
             .userId(user)
             .topic("CATEGORY:DINING_OUT:UP")
             .shownOn(java.time.LocalDate.now())
+            .build());
+    // The customer's starting picture (V1.34.0): summary numbers only.
+    startingPictures.save(
+        com.moneyreserve.domain.BiStartingPicture.builder()
+            .userId(user)
+            .builtAt(now)
+            .periodFrom(java.time.LocalDate.now().minusDays(92))
+            .periodTo(java.time.LocalDate.now().minusDays(1))
+            .summary("{\"usualSpend\":1000}")
             .build());
     // An admin re-sort moved one of the customer's payments (V1.31.0): the log row is theirs.
     UUID resortRun = UUID.randomUUID();

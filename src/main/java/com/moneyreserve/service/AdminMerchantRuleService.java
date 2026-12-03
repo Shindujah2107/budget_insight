@@ -29,4 +29,7 @@ public interface AdminMerchantRuleService {
 
   /** Merchants left in OTHER over the last 30 days, most frequent first (layer 5). */
   List<AdminUncategorisedMerchant> uncategorised(int limit);
+
+  /** Shops customers categorised themselves, with the majority choice, for the admin to approve. */
+  List<com.moneyreserve.dto.AdminCustomerSuggestion> customerSuggestions(int limit);
 }

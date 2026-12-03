@@ -209,7 +209,7 @@ class PaymentPairingIT {
     UUID user = consented();
     String bill = rent(user, today);
     JsonNode p = paid(user, bill, "");
-    assertEquals(today.plusMonths(1).toString(), p.path("bill").path("nextDueOn").asText(), "moved on a cycle");
+    assertEquals(nextMonthly(today).toString(), p.path("bill").path("nextDueOn").asText(), "moved on a cycle");
     JsonNode in = sms(user, key(), "7010", "ACCOUNT_TXN", "58000.00");
     JsonNode match = in.path("results").get(0).path("billMatch");
     assertTrue(match.path("linked").asBoolean(), in.toString());
@@ -319,5 +319,15 @@ class PaymentPairingIT {
     sms(user, key(), "7010", "ACCOUNT_TXN", "6800.00");
     JsonNode row = ledger(user).path("transactions").get(0);
     assertEquals("7010", row.path("bankCode").asText());
+  }
+
+  /**
+   * The next monthly due date as the app moves a bill on: one month later, except that a bill due
+   * on the last day of a month stays on the last day (30 Nov → 31 Dec, 31 Jan → 28/29 Feb).
+   * Written out here so the tests hold on every day of the year, month ends included.
+   */
+  private static java.time.LocalDate nextMonthly(java.time.LocalDate due) {
+    java.time.LocalDate next = due.plusMonths(1);
+    return due.getDayOfMonth() == due.lengthOfMonth() ? next.withDayOfMonth(next.lengthOfMonth()) : next;
   }
 }

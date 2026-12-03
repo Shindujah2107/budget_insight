@@ -30,6 +30,8 @@ moneyreserve:
     allowed-origins: http://localhost:3000,http://localhost:8083
   insights:
     enabled: true
+    # Fixtures ingest older dates; TrackingStartIT switches the V1.34.0 cut-off on itself.
+    tracking-start: false
     currency: LKR
     zone: Asia/Colombo
     lookback-months: 6
