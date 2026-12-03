@@ -66,6 +66,28 @@ public class AuthProperties {
 
   private Sms sms = new Sms();
 
+  /** Test numbers that sign in with a secret test code instead of an SMS (test server only). */
+  private TestSignIn testSignIn = new TestSignIn();
+
+  /**
+   * Sign-in for listed test numbers without an SMS, while the SMS sender is not usable yet (for
+   * example a sender ID waiting for approval). Only those numbers skip the SMS; they type a secret
+   * code kept in Secret Manager instead, under the same attempt, resend and rate limits. Off unless
+   * {@code enabled}; inactive after {@code expires}; {@link AuthDevModeGuard} refuses to start with
+   * it on any profile other than cloudrun (and test, for the automated tests).
+   */
+  @Getter
+  @Setter
+  public static class TestSignIn {
+    private boolean enabled = false;
+    /** E.164 numbers (or local 07… numbers), comma separated in OTP_TEST_NUMBERS. */
+    private List<String> numbers = new ArrayList<>();
+    /** The shared test code; must have the normal code length. */
+    private String code = "";
+    /** After this moment the numbers need a real SMS again. Required when enabled. */
+    private java.time.OffsetDateTime expires;
+  }
+
   /** Who sends the sign-in codes. */
   @Getter
   @Setter

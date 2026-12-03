@@ -1,0 +1,58 @@
+# Cloud Run + Neon (profile "cloudrun"): a host that sleeps when idle, and a database that sleeps
+# about five minutes after its last connection. Everything else comes from application.yml and
+# environment variables (see docs/deploy/CLOUD-RUN.md).
+
+spring:
+  datasource:
+    # Neon's DIRECT address (no "-pooler"), with sslmode=require and currentSchema=budget_insights.
+    # Not the pooler: it runs in transaction mode and drops the search_path that currentSchema sets,
+    # so unqualified table names fail ("relation bi_bank does not exist"). At most 5 connections per
+    # instance and 2 instances stay far below Neon's direct connection limit.
+    url: ${DB_URL}
+    hikari:
+      # Few connections, none kept open while idle, so Neon can go to sleep and its free hours last.
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: 0
+      idle-timeout: 120000
+      max-lifetime: 600000
+      # A sleeping Neon database takes about a second to wake; leave room for that.
+      connection-timeout: 10000
+      keepalive-time: 0
+      # Neon's proxy does not pass on the search_path that currentSchema asks for at connect time,
+      # so set it on every new connection (unqualified table names live in budget_insights).
+      connection-init-sql: SET search_path TO budget_insights
+  jpa:
+    # Skip Hibernate's database probe at start (a round trip to a possibly sleeping Neon).
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    properties:
+      hibernate:
+        boot:
+          allow_jdbc_metadata_access: false
+  data:
+    jpa:
+      repositories:
+        # Repositories are created on first use, not at start.
+        bootstrap-mode: lazy
+  flyway:
+    # Migrations need a normal session too (V1.5.1 builds indexes CONCURRENTLY). Same direct
+    # address unless DB_DIRECT_URL says otherwise.
+    url: ${DB_DIRECT_URL:${DB_URL}}
+    user: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  main:
+    # Faster wake-up: beans are created on first use.
+    lazy-initialization: ${LAZY_INIT:true}
+
+server:
+  # Google's front end sets X-Forwarded-For; the sign-in limits count the phone's real address.
+  forward-headers-strategy: native
+
+moneyreserve:
+  insights:
+    jobs:
+      # No in-process timers: Cloud Scheduler calls /internal/jobs at the job times.
+      timers: false
+  internal-jobs:
+    enabled: true
+    audience: ${JOBS_AUDIENCE}
+    service-account: ${JOBS_SERVICE_ACCOUNT}

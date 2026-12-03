@@ -160,7 +160,8 @@ public class AuthServiceImpl implements AuthService {
       open.setConsumedAt(now);
     }
 
-    String code = newCode(rules);
+    boolean testNumber = isTestNumber(phone, now);
+    String code = testNumber ? properties.getTestSignIn().getCode().trim() : newCode(rules);
     UUID id = UUID.randomUUID();
     otps.save(
         BiAuthOtp.builder()
@@ -173,6 +174,13 @@ public class AuthServiceImpl implements AuthService {
             .expiresAt(now.plus(rules.getTtl()))
             .build());
 
+    if (testNumber) {
+      // A listed test number (test server only, until its expiry): no SMS, the secret test code
+      // works instead, with the same attempt, resend and rate limits as a real code.
+      log.warn("test-number OTP used for {}", maskPhone(phone));
+      return new AuthCodeSentResponse(
+          phone, purpose, rules.getTtl().toSeconds(), rules.getResendInterval().toSeconds());
+    }
     try {
       sms.send(
           phone,
@@ -446,6 +454,36 @@ public class AuthServiceImpl implements AuthService {
       throw new BudgetInsightsException(ErrorCode.AUTH_PHONE_INVALID);
     }
     return e164;
+  }
+
+  /** A listed test number while test sign-in is on and not expired (AuthProperties.TestSignIn). */
+  boolean isTestNumber(String phone, OffsetDateTime now) {
+    AuthProperties.TestSignIn test = properties.getTestSignIn();
+    if (test == null
+        || !test.isEnabled()
+        || test.getExpires() == null
+        || !now.isBefore(test.getExpires())
+        || test.getCode() == null
+        || test.getCode().isBlank()
+        || test.getNumbers() == null) {
+      return false;
+    }
+    for (String listed : test.getNumbers()) {
+      try {
+        if (listed != null && !listed.isBlank() && normalisePhone(listed).equals(phone)) {
+          return true;
+        }
+      } catch (BudgetInsightsException ignored) {
+        // Not a valid number: never matches.
+      }
+    }
+    return false;
+  }
+
+  /** +94 77 *** **49: enough to tell numbers apart in a log, never the whole number. */
+  static String maskPhone(String phone) {
+    if (phone == null || phone.length() < 7) return "***";
+    return phone.substring(0, 5) + "*****" + phone.substring(phone.length() - 2);
   }
 
   private String newCode(AuthProperties.Otp rules) {

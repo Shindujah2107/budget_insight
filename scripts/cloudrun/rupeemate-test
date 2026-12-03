@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# rupeemate-test off  → pause the scheduler jobs and close the API to the internet, so nothing
+#                       wakes the Neon database (its free hours last). Data stays.
+# rupeemate-test on   → open the API again and resume the jobs.
+# rupeemate-test status
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")"; source ./env.sh
+case "${1:-status}" in
+  off)
+    for j in $JOBS; do gc scheduler jobs pause "rupeemate-$j" --location="$REGION" >/dev/null 2>&1 || true; done
+    gc run services update "$SERVICE" --region="$REGION" --ingress=internal >/dev/null
+    echo "RupeeMate test server is OFF (closed to the internet, jobs paused)." ;;
+  on)
+    gc run services update "$SERVICE" --region="$REGION" --ingress=all >/dev/null
+    for j in $JOBS; do gc scheduler jobs resume "rupeemate-$j" --location="$REGION" >/dev/null 2>&1 || true; done
+    echo "RupeeMate test server is ON: $(gc run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')" ;;
+  status)
+    gc run services describe "$SERVICE" --region="$REGION" \
+      --format='value(status.url,metadata.annotations."run.googleapis.com/ingress")'
+    gc scheduler jobs list --location="$REGION" --format='table(name.basename(),state,schedule)' ;;
+  *) echo "usage: rupeemate-test on|off|status"; exit 1 ;;
+esac

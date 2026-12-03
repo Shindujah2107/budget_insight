@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -50,8 +51,29 @@ public class MessageTypeCategorySync {
     refresh();
   }
 
+  @Value("${moneyreserve.insights.categorisation.message-type-refresh-ms:60000}")
+  private long refreshMs = 60_000;
+
+  /** When the map was last recomputed (System.nanoTime), 0 before the first refresh. */
+  private volatile long refreshedAt;
+
+  /**
+   * Recomputes the map if the last refresh is older than the refresh interval. Called at the start
+   * of API requests ({@link MessageTypeRefreshFilter}), so instances without the timer (Cloud Run,
+   * which sleeps when idle) still follow changes, and an idle instance never touches the database.
+   */
+  public void refreshIfStale() {
+    long interval = refreshMs * 1_000_000L;
+    long last = refreshedAt;
+    if (last != 0 && System.nanoTime() - last < interval) {
+      return;
+    }
+    refresh();
+  }
+
   /** Recomputes the effective map from the list. Never throws. */
   public synchronized void refresh() {
+    refreshedAt = System.nanoTime();
     InsightsProperties.Categorisation categorisation = properties.getCategorisation();
     if (configured == null) {
       configured = normalised(categorisation.getMessageTypeCategories());

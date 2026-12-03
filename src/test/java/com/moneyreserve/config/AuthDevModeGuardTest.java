@@ -58,4 +58,48 @@ class AuthDevModeGuardTest {
   void unknownProvider() {
     assertThrows(IllegalStateException.class, () -> verify(auth("carrier-pigeon", "", "", ""), "local"));
   }
+
+  private static AuthProperties withTestNumbers(String code, java.time.OffsetDateTime expires) {
+    AuthProperties auth = auth("textlk", "token", "RupeeMate", "");
+    auth.getTestSignIn().setEnabled(true);
+    auth.getTestSignIn().setNumbers(java.util.List.of("+94770000001"));
+    auth.getTestSignIn().setCode(code);
+    auth.getTestSignIn().setExpires(expires);
+    return auth;
+  }
+
+  private static final java.time.OffsetDateTime NEXT_WEEK = java.time.OffsetDateTime.now().plusDays(7);
+
+  @Test
+  @DisplayName("test numbers run on the cloudrun test server only, never on prod or local")
+  void testNumbersProfiles() {
+    assertDoesNotThrow(() -> verify(withTestNumbers("482913", NEXT_WEEK), "cloudrun"));
+    assertThrows(IllegalStateException.class, () -> verify(withTestNumbers("482913", NEXT_WEEK), "prod"));
+    assertThrows(IllegalStateException.class, () -> verify(withTestNumbers("482913", NEXT_WEEK), "local"));
+    assertThrows(IllegalStateException.class, () -> verify(withTestNumbers("482913", NEXT_WEEK)));
+    assertThrows(
+        IllegalStateException.class,
+        () -> verify(withTestNumbers("482913", NEXT_WEEK), "cloudrun", "production"));
+  }
+
+  @Test
+  @DisplayName("test numbers need a 6-digit code, a number, and an expiry at most 31 days ahead")
+  void testNumbersFenced() {
+    assertThrows(IllegalStateException.class, () -> verify(withTestNumbers("1234", NEXT_WEEK), "cloudrun"));
+    assertThrows(IllegalStateException.class, () -> verify(withTestNumbers("12345a", NEXT_WEEK), "cloudrun"));
+    assertThrows(IllegalStateException.class, () -> verify(withTestNumbers("482913", null), "cloudrun"));
+    assertThrows(
+        IllegalStateException.class,
+        () -> verify(withTestNumbers("482913", java.time.OffsetDateTime.now().plusDays(60)), "cloudrun"));
+    AuthProperties noNumbers = withTestNumbers("482913", NEXT_WEEK);
+    noNumbers.getTestSignIn().setNumbers(java.util.List.of(" "));
+    assertThrows(IllegalStateException.class, () -> verify(noNumbers, "cloudrun"));
+  }
+
+  @Test
+  @DisplayName("an expired test window starts (it is simply inactive)")
+  void testNumbersExpired() {
+    assertDoesNotThrow(
+        () -> verify(withTestNumbers("482913", java.time.OffsetDateTime.now().minusDays(1)), "cloudrun"));
+  }
 }

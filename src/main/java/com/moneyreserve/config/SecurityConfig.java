@@ -82,6 +82,10 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(AuthController.PUBLIC_ROUTES)
                     .permitAll()
+                    // Cloud Scheduler: checked inside the controller against Google's identity
+                    // token (InternalJobCaller); the route only exists when internal jobs are on.
+                    .requestMatchers("/internal/jobs/**")
+                    .permitAll()
                     .requestMatchers(ADMIN_ROUTES)
                     .hasRole(AdminRoles.SUPER_ADMIN)
                     .anyRequest()

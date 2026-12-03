@@ -162,13 +162,21 @@ moneyreserve:
   # App sign-in: mobile number + SMS code, then JWTs issued by this service.
   auth:
     enabled: true
-    # HS256 signing key, at least 32 bytes. Required; changing it signs everyone out.
+    # HS256 signing key for access tokens, at least 32 bytes. Required. Changing it only makes the
+    # app renew its 15-minute token once; login (refresh) tokens do not depend on it.
     jwt-secret: ${BI_JWT_SECRET:}
     issuer: moneyreserve-api
     access-token-ttl: 15m
     # Idle limit: each refresh starts a new period, so a customer who opens the app at least once
     # in this time never needs another sign-in code (each code costs an SMS).
     refresh-token-ttl: ${REFRESH_TOKEN_TTL:90d}
+    # Test numbers that sign in with a secret test code instead of an SMS: test server only, off by
+    # default, inactive after the expiry (see AuthProperties.TestSignIn and AuthDevModeGuard).
+    test-sign-in:
+      enabled: ${OTP_TEST_ENABLED:false}
+      numbers: ${OTP_TEST_NUMBERS:}
+      code: ${OTP_TEST_CODE:}
+      expires: ${OTP_TEST_EXPIRES:}
     otp:
       length: 6
       ttl: 5m

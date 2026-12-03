@@ -1,0 +1,9 @@
+# Keep build output, local secrets and git history out of the image build.
+target/
+.git/
+.env*
+*.log
+.idea/
+.vscode/
+docs/
+scripts/

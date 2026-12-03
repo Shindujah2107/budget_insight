@@ -1,6 +1,6 @@
 package com.moneyreserve.config;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -19,9 +19,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @Configuration
 @EnableScheduling
-@ConditionalOnProperty(
-    prefix = "moneyreserve.insights.jobs",
-    name = "enabled",
-    havingValue = "true",
-    matchIfMissing = true)
+// Jobs on, and their timers on. On a host that sleeps when idle (the cloudrun profile) the timers
+// are off and Cloud Scheduler starts the jobs through /internal/jobs instead.
+@ConditionalOnExpression(
+    "${moneyreserve.insights.jobs.enabled:true} and ${moneyreserve.insights.jobs.timers:true}")
 public class SchedulingConfig {}
