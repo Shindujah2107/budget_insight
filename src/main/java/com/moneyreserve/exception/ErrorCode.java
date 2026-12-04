@@ -250,6 +250,17 @@ public enum ErrorCode {
   /** V1.31.0: a re-sort run can be undone once. */
   ADMIN_RESORT_ALREADY_UNDONE(
       "MR.ADM.E.024", HttpStatus.CONFLICT, "This re-sort has already been undone."),
+  /** Premium grants (V1.35.0). */
+  ADMIN_PREMIUM_CUSTOMER_NOT_FOUND(
+      "MR.ADM.E.025", HttpStatus.NOT_FOUND, "No customer has this mobile number."),
+  ADMIN_PREMIUM_INVALID(
+      "MR.ADM.E.026", HttpStatus.UNPROCESSABLE_ENTITY, "Please check the Premium dates and reason."),
+  ADMIN_PREMIUM_OVERLAP(
+      "MR.ADM.E.027",
+      HttpStatus.CONFLICT,
+      "This customer already has Premium for some of these days. Extend it instead."),
+  ADMIN_PREMIUM_GRANT_CLOSED(
+      "MR.ADM.E.028", HttpStatus.CONFLICT, "This Premium grant was revoked or has ended."),
 
   // ---------------------------------------------------------------------------------
   // App sign-in (AUT): mobile number + SMS one-time code, then JWTs issued by this service.

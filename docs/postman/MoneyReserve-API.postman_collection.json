@@ -4124,6 +4124,146 @@
       ]
     },
     {
+      "name": "Premium grants (V1.35.0)",
+      "item": [
+        {
+          "name": "P1 Customer by mobile number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/admin/premium/customer?phone=0771234567",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "admin",
+                "premium",
+                "customer"
+              ],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "0771234567"
+                }
+              ]
+            },
+            "description": "Super Admin: Premium in force now (GRANT or SETTINGS), grants (ACTIVE/UPCOMING/ENDED/REVOKED) and history. Phone shown masked."
+          }
+        },
+        {
+          "name": "P2 Premium in force or upcoming",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/admin/premium/grants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "admin",
+                "premium",
+                "grants"
+              ]
+            },
+            "description": "Grants not revoked whose last day is today or later, soonest end first, with name and masked phone."
+          }
+        },
+        {
+          "name": "P3 Grant Premium",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/admin/premium/customers/{{customerRef}}/grants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "admin",
+                "premium",
+                "customers",
+                "{{customerRef}}",
+                "grants"
+              ]
+            },
+            "description": "Reason PAYMENT_RECEIVED | TESTER | COMPLIMENTARY; startsOn defaults to today; at most about 3 years; no overlap with another grant (MR.ADM.E.027: extend instead).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"PAYMENT_RECEIVED\", \"reference\": \"Bank transfer 123\", \"endsOn\": \"2027-03-31\"}"
+            }
+          }
+        },
+        {
+          "name": "P4 Extend a grant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/admin/premium/grants/{{premiumGrantId}}/extend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "admin",
+                "premium",
+                "grants",
+                "{{premiumGrantId}}",
+                "extend"
+              ]
+            },
+            "description": "The new last day must be later; logged as EXTENDED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"endsOn\": \"2027-06-30\"}"
+            }
+          }
+        },
+        {
+          "name": "P5 Revoke a grant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/admin/premium/grants/{{premiumGrantId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "admin",
+                "premium",
+                "grants",
+                "{{premiumGrantId}}",
+                "revoke"
+              ]
+            },
+            "description": "Ends Premium now; logged as REVOKED. A revoked or ended grant: MR.ADM.E.028."
+          }
+        }
+      ]
+    },
+    {
       "name": "Starting picture (V1.34.0)",
       "item": [
         {

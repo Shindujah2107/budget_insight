@@ -179,7 +179,12 @@ class DataRightsIT {
           "BiAuthOtp",
           // Sign-in code requests (V1.32.0): salted hashes of the number and address, kept two days.
           "BiAuthCodeRequest",
-          "BiRefreshToken");
+          "BiRefreshToken",
+          // Premium grants and their history (V1.35.0): the account's entitlement, granted by
+          // staff. Like the login, an Insights erasure leaves Premium in place; deleting the account
+          // removes both (ON DELETE CASCADE to bi_app_user).
+          "BiPremiumGrant",
+          "BiPremiumGrantEvent");
 
   @PersistenceContext private EntityManager entityManager;
 

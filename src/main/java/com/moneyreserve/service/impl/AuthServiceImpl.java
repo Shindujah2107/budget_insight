@@ -63,6 +63,8 @@ public class AuthServiceImpl implements AuthService {
   private final SmsSender sms;
   private final DataRightsService dataRights;
   private final AuthCodeRequests codeRequests;
+  private final com.moneyreserve.repository.BiPremiumGrantRepository premiumGrants;
+  private final com.moneyreserve.repository.BiPremiumGrantEventRepository premiumEvents;
 
   // ---------------------------------------------------------------------------------
   // Codes
@@ -376,6 +378,9 @@ public class AuthServiceImpl implements AuthService {
     DataErasureResponse erased = dataRights.erase(new Caller(user.getId()));
     refreshTokens.deleteByUserId(user.getId());
     otps.deleteByPhone(user.getPhone());
+    // Premium grants belong to the account (V1.35.0): gone with it. The database cascades too.
+    premiumEvents.deleteByUserId(user.getId());
+    premiumGrants.deleteByUserId(user.getId());
     users.deleteById(user.getId());
     log.info("App account {} deleted with its Insights data ({} rows)", user.getId(), erased.getRowsRemoved());
     return erased;

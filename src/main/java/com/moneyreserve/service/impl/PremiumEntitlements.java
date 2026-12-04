@@ -17,6 +17,10 @@ import org.springframework.stereotype.Component;
  * optionally with the last day it is valid ({@code <userId>@2026-12-31}); the list is empty by
  * default, so Premium-only features are closed to everyone. When subscriptions arrive, this is the
  * one class to change.
+ *
+ * <p>Since V1.35.0 a Super Admin can also grant Premium from the admin dashboard ({@code
+ * bi_premium_grant}): a customer is entitled when they are on the settings list <em>or</em> have a
+ * grant in force on that day.
  */
 @Slf4j
 @Component
@@ -24,12 +28,19 @@ import org.springframework.stereotype.Component;
 public class PremiumEntitlements {
 
   private final InsightsProperties properties;
+  private final com.moneyreserve.repository.BiPremiumGrantRepository grants;
 
   /** Entitled on {@code today} (the app's calendar day). */
   public boolean hasPremium(UUID userId, LocalDate today) {
     if (userId == null) {
       return false;
     }
+    return listed(userId, today)
+        || grants.findAllByUserIdOrderByStartsOnDesc(userId).stream().anyMatch(g -> g.activeOn(today));
+  }
+
+  /** On the operator's settings list (moneyreserve.insights.premium.user-ids). */
+  boolean listed(UUID userId, LocalDate today) {
     for (String raw : properties.getPremium().getUserIds()) {
       if (raw == null || raw.isBlank()) {
         continue;
