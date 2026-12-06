@@ -235,7 +235,17 @@ public class BillServiceImpl implements BillService {
     }
     if (ownSchedule) {
       if (request.expectedAmount() != null) {
-        bill.setExpectedAmount(request.expectedAmount().setScale(2, RoundingMode.HALF_UP));
+        BigDecimal amount = request.expectedAmount().setScale(2, RoundingMode.HALF_UP);
+        bill.setExpectedAmount(amount);
+        // The upcoming cycle shows the new amount while nothing has happened to it (QA BUG-059);
+        // paid or answered cycles keep what they were.
+        cycles
+            .findByUserBillIdAndDueOn(bill.getId(), bill.getNextDueOn())
+            .filter(c -> c.getStatus() == BillCycleStatus.DUE && c.getTransactionId() == null)
+            .ifPresent(c -> {
+              c.setExpectedAmount(amount);
+              cycles.save(c);
+            });
       }
       if (request.cadence() != null) {
         bill.setCadence(BillCadence.valueOf(request.cadence()));

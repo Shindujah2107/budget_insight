@@ -193,6 +193,37 @@ public class MerchantRuleMatcher {
   }
 
   /**
+   * Channel words a bank writes where a shop name would go ("Card payment", "POS", "CEFT Transfer",
+   * "ATM withdrawal"). They name how money moved, not where, so a customer's category choice for one
+   * of them must never be remembered or applied to every other row with the same words (QA BUG-049).
+   */
+  private static final Pattern GENERIC =
+      Pattern.compile(
+          "^(?:"
+              + "(?:DEBIT |CREDIT )?CARD(?: PAYMENT| PURCHASE| TRANSACTION| TRX| TXN)?"
+              + "|POS(?: ?/ ?ATM)?(?: (?:PURCHASE|PAYMENT|TRANSACTION|TRX|TXN))?"
+              + "|ATM(?: (?:WITHDRAWAL|CASH|TRANSACTION|TRX|TXN))?"
+              + "|CASH(?: (?:WITHDRAWAL|DEPOSIT))?|WITHDRAWAL|DEPOSIT|PAYMENT|PURCHASE|DEBIT|CREDIT"
+              + "|(?:BANK |FUND |FUNDS |ONLINE |MOBILE |INTERNET |OWN |ACCOUNT |CEFT |SLIPS |LANKAPAY |INTERBANK |INTRA ?BANK )*TRANSFERS?"
+              + "(?: (?:TO|FROM|WITHIN) (?:OTHER BANKS?|OWN ACCOUNTS?|ANOTHER ACCOUNT|[A-Z]+))?"
+              + "|CEFT|SLIPS|LANKAPAY|STANDING ORDER|SALARY|INTEREST|CHARGES?|FEES?|SERVICE CHARGE"
+              + ")$");
+
+  /**
+   * True when a merchant is empty or only a payment-channel word, so it identifies no shop. Such a
+   * merchant gets no "remember this shop" choice and never matches one.
+   */
+  public static boolean isGeneric(String raw) {
+    String key = normalise(raw);
+    if (key == null) {
+      return true;
+    }
+    String words = key.replaceAll("[^A-Z0-9/ ]", " ").replaceAll("\\s+", " ").trim();
+    return words.isEmpty() || words.chars().allMatch(c -> Character.isDigit(c) || c == ' ' || c == '/')
+        || GENERIC.matcher(words).matches();
+  }
+
+  /**
    * Upper-cases, trims and collapses internal whitespace. Bank messages are inconsistent about
    * spacing and case for the same merchant, so both sides of every comparison go through this.
    * TERMS rules additionally clean the result into words ({@link MerchantText#tokens}).

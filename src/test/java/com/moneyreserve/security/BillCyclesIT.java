@@ -553,6 +553,17 @@ class BillCyclesIT {
     assertEquals(1, rows(user));
   }
 
+  @Test
+  @DisplayName("QA BUG-059: changing a bill's amount changes the upcoming due amount too")
+  void amountEditMovesUpcomingCycle() throws Exception {
+    UUID user = consented();
+    LocalDate due = today.plusDays(14);
+    String bill = bill(user, "100", due);
+    ResponseEntity<String> r = call(user, HttpMethod.PATCH, "/bills/" + bill, "{\"expectedAmount\":150}");
+    assertEquals(200, r.getStatusCode().value(), r.getBody());
+    assertEquals("150.00", cycleDue(detail(user, bill), due).path("expectedAmount").asText());
+  }
+
   // ---- Cash Wallet -----------------------------------------------------------------------------
 
   @Test

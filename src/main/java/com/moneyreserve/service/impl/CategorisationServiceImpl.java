@@ -65,7 +65,9 @@ public class CategorisationServiceImpl implements CategorisationService {
   @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
   public Decision decide(UUID userId, CategorisationInput input) {
     String key = input == null ? null : MerchantRuleMatcher.normalise(input.merchant());
-    if (userChoices != null && userId != null && key != null) {
+    // A channel word ("Card payment") names no shop: an old choice saved for one never applies.
+    if (userChoices != null && userId != null && key != null
+        && !MerchantRuleMatcher.isGeneric(key)) {
       Optional<BiCategory> chosen =
           userChoices
               .findByUserIdAndMerchantKey(userId, key)
@@ -82,7 +84,8 @@ public class CategorisationServiceImpl implements CategorisationService {
   @Transactional
   public String remember(UUID userId, String merchant, UUID categoryId) {
     String key = MerchantRuleMatcher.normalise(merchant);
-    if (userChoices == null || userId == null || key == null) {
+    // Never remember a channel word as a shop: one choice would move every card payment (BUG-049).
+    if (userChoices == null || userId == null || key == null || MerchantRuleMatcher.isGeneric(key)) {
       return null;
     }
     String stored = key.length() > 128 ? key.substring(0, 128) : key;

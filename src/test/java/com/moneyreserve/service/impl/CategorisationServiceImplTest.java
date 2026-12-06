@@ -41,6 +41,7 @@ class CategorisationServiceImplTest {
 
   @Mock private BiMerchantCategoryMapRepository merchantMaps;
   @Mock private BiCategoryRepository categories;
+  @Mock private com.moneyreserve.repository.BiUserMerchantCategoryRepository userChoices;
   @InjectMocks private CategorisationServiceImpl service;
 
   private final List<BiMerchantCategoryMap> rules = new ArrayList<>();
@@ -187,5 +188,26 @@ class CategorisationServiceImplTest {
     when(categories.findByCodeAndIsActiveTrue(BiCategory.OTHER_CODE)).thenReturn(Optional.empty());
     IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.categorise((String) null));
     assertEquals(true, ex.getMessage().contains("V1.0.1"));
+  }
+
+  @Test
+  @DisplayName("BUG-049: a channel word is never remembered as a shop, nor matched by an old choice")
+  void genericMerchantNeverRemembered() {
+    org.springframework.test.util.ReflectionTestUtils.setField(service, "userChoices", userChoices);
+    UUID user = UUID.randomUUID();
+    assertEquals(null, service.remember(user, "Card payment", DINING));
+    assertEquals(null, service.remember(user, "CEFT Transfer", DINING));
+    service.decide(user, CategorisationInput.of("Card payment"));
+    org.mockito.Mockito.verifyNoInteractions(userChoices);
+  }
+
+  @Test
+  @DisplayName("a real shop is still remembered")
+  void realShopRemembered() {
+    org.springframework.test.util.ReflectionTestUtils.setField(service, "userChoices", userChoices);
+    UUID user = UUID.randomUUID();
+    when(userChoices.findByUserIdAndMerchantKey(user, "KEELLS SUPER")).thenReturn(Optional.empty());
+    when(userChoices.save(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> i.getArgument(0));
+    assertEquals("KEELLS SUPER", service.remember(user, "Keells  super", DINING));
   }
 }
