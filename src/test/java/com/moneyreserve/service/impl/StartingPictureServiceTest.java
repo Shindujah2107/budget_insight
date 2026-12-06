@@ -125,4 +125,23 @@ class StartingPictureServiceTest {
     assertTrue(p.bills().isEmpty());
     assertTrue(p.topCategories().isEmpty());
   }
+
+  @Test
+  @DisplayName("QA BUG-003: a picture stored with the old mean is read with the median rule")
+  void storedMeanIsReadWithTheMedian() {
+    List<StartingPicture.Month> months =
+        List.of(
+            new StartingPicture.Month("2026-09", new BigDecimal("134548"), BigDecimal.ZERO),
+            new StartingPicture.Month("2026-10", new BigDecimal("25578"), BigDecimal.ZERO),
+            new StartingPicture.Month("2026-11", new BigDecimal("45282"), BigDecimal.ZERO));
+    StartingPicture stored =
+        new StartingPicture(
+            LocalDate.of(2026, 12, 1), LocalDate.of(2026, 8, 31), LocalDate.of(2026, 11, 30), months,
+            new BigDecimal("68469"), BigDecimal.ZERO, List.of(), List.of(), 0, 10,
+            new BigDecimal("65000"), "2026-12", true, new BigDecimal("60000"));
+    StartingPicture read = StartingPictureService.withCurrentRule(stored);
+    assertEquals(0, new BigDecimal("45282").compareTo(read.usualSpend()));
+    assertEquals(0, new BigDecimal("45000").compareTo(read.suggestedBudget()));
+    assertEquals(0, new BigDecimal("60000").compareTo(read.firstMonthAmount()), "the applied first month is history");
+  }
 }

@@ -4367,6 +4367,25 @@
             },
             "description": "The New month review: last month at a glance, the suggested total (median of the recent months with spending, nearest 5,000, never below the bills; none with fewer than two months) and category limits (median + 10%, rounded up to 500; last month's limits pre-selected)."
           }
+        },
+        {
+          "name": "My Premium status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/insights/premium",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "premium"
+              ]
+            },
+            "description": "Whether the signed-in customer has Premium today and the last day of the grant in force (null for open-ended). Shown in Settings."
+          }
         }
       ]
     }

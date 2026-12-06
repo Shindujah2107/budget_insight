@@ -11,4 +11,4 @@ public record AuthVerifyRequest(
     @NotBlank(message = "Enter the 6-digit code.")
         @Pattern(regexp = "^\\d{4,8}$", message = "Enter the 6-digit code.")
         String code,
-    @NotNull(message = "Something went wrong. Please try again.") OtpPurpose purpose) {}
+    @NotNull(message = "Request a new code and try again.") OtpPurpose purpose) {}

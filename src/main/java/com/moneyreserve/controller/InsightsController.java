@@ -73,6 +73,7 @@ public class InsightsController {
   private final RecommendationService recommendations;
   private final BudgetService budgets;
   private final com.moneyreserve.service.impl.BudgetPlanService plans;
+  private final com.moneyreserve.service.impl.PremiumEntitlements premium;
 
   @Operation(summary = "Monthly budget summary: ring, target, utilisation and days text")
   @GetMapping("/summary")
@@ -112,6 +113,17 @@ public class InsightsController {
       return notImplemented();
     }
     return ok(budgets.get(caller, parseMonth(period)));
+  }
+
+  @Operation(summary = "Whether this customer has Premium today, and until when")
+  @GetMapping("/premium")
+  public ResponseEntity<?> getPremium(@AuthenticationPrincipal Caller caller) {
+    requireCaller(caller);
+    ResponseEntity<?> unavailable = featureGuard();
+    if (unavailable != null) {
+      return unavailable;
+    }
+    return ok(premium.status(caller.userId(), java.time.LocalDate.now(properties.zoneId())));
   }
 
   @Operation(summary = "The plan for a month: last month at a glance, the suggested total and category limits")

@@ -48,6 +48,11 @@ if [ "${ADMIN_MERCHANT_MIN_CUSTOMERS:-5}" -lt 5 ]; then
 else
   ADMIN_ENV="$ADMIN_ENV#MONEYRESERVE_INSIGHTS_ADMIN_LOWMERCHANTTHRESHOLDALLOWED=false"
 fi
+# Bank SMS formats the app can't read yet (QA BUG-040): Phase 1 sends daily *counts* per sender
+# (no message text), so admins see which banks need a new format. On by default; Phase 2 (shapes)
+# stays off until its consent wording is approved. FORMAT_DISCOVERY=false turns Phase 1 off.
+ADMIN_ENV="$ADMIN_ENV#MONEYRESERVE_INSIGHTS_FORMATDISCOVERY_ENABLED=${FORMAT_DISCOVERY:-true}"
+# Premium "What changed?" (QA BUG-036) is a switch in Admin › Insights settings, not an env var.
 gc run deploy "$SERVICE" --image="$IMAGE:$TAG" --region="$REGION" \
   --service-account="$RUN_SA" --allow-unauthenticated \
   --min-instances=0 --max-instances=2 --cpu=1 --memory=1Gi --cpu-boost --concurrency=40 \

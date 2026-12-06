@@ -43,16 +43,34 @@ public class CategorySourceBackfill {
   private final CategorisationService categorisation;
   private final TransactionTemplate tx;
 
+  static final int ATTEMPTS = 3;
+
   @EventListener(ApplicationReadyEvent.class)
   public void onStart() {
-    try {
-      int done = run();
-      if (done > 0) {
-        log.info("Insights category source backfilled for {} transaction(s)", done);
+    // A database that has just woken from idle (Neon) can drop the first connections with
+    // "terminating connection due to administrator command"; the pool then hands out a fresh one,
+    // so a short retry finishes the job now instead of on the next cold start (QA BUG-041).
+    for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      try {
+        int done = run();
+        if (done > 0) {
+          log.info("Insights category source backfilled for {} transaction(s)", done);
+        }
+        return;
+      } catch (RuntimeException e) {
+        if (attempt == ATTEMPTS) {
+          // Never stop the service over a bookkeeping column; rows stay NULL and are retried next start.
+          log.error("Insights category source backfill failed after {} attempts; will retry on next start", ATTEMPTS, e);
+          return;
+        }
+        log.warn("Insights category source backfill attempt {} failed ({}); retrying", attempt, e.getClass().getSimpleName());
+        try {
+          Thread.sleep(2000L * attempt);
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          return;
+        }
       }
-    } catch (RuntimeException e) {
-      // Never stop the service over a bookkeeping column; rows stay NULL and are retried next start.
-      log.error("Insights category source backfill failed; will retry on next start", e);
     }
   }
 

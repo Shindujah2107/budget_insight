@@ -1013,8 +1013,21 @@ public class AskMrServiceImpl {
         .tips(List.of())
         .evidence(evidence)
         .notes(notes(userId, sc, cur, total, w, today))
-        .followUps(List.of(AskMrAnswer.FollowUp.builder().question(Question.SPENDING_CHANGE.name()).build()))
+        .followUps(spendingChangeReady(userId, sc, today)
+            ? List.of(AskMrAnswer.FollowUp.builder().question(Question.SPENDING_CHANGE.name()).build())
+            : List.of())
         .build();
+  }
+
+  /**
+   * Offered as a follow-up only when it can be answered (QA BUG-038): the same test the questions
+   * list uses, so a chip never leads to "Not enough data".
+   */
+  private boolean spendingChangeReady(UUID userId, Scope sc, LocalDate today) {
+    Window month = monthWindow(today);
+    if (month == null) return false;
+    LocalDate earliest = transactions.earliestRecordedOn(userId, sc.all(), sc.ids());
+    return enough(userId, sc, month, earliest, MIN_PREVIOUS_MONTH, MIN_CURRENT_MONTH);
   }
 
   private AskMrAnswer budget(UUID userId, Scope sc, AskMrSettings s, LocalDate today) {

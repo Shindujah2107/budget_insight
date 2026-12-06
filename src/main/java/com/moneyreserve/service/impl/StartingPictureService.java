@@ -365,11 +365,39 @@ public class StartingPictureService {
   }
 
   private StartingPicture read(BiStartingPicture stored) {
+    StartingPicture picture;
     try {
-      return json.readValue(stored.getSummary(), StartingPicture.class);
+      picture = json.readValue(stored.getSummary(), StartingPicture.class);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Starting picture could not be read", e);
     }
+    return withCurrentRule(picture);
+  }
+
+  /**
+   * Usual spend and the suggested budget from the stored months with today's rule (QA BUG-003):
+   * pictures built before V1.35.0 stored the mean, so "Your usual month" disagreed with the month
+   * plan's median suggestion. Recomputed on read; the stored summary is left as it was. The first
+   * month actually applied ({@code firstMonthAmount}) is history and is not changed.
+   */
+  static StartingPicture withCurrentRule(StartingPicture p) {
+    if (p.months() == null || p.months().isEmpty()) return p;
+    List<BigDecimal> spent =
+        p.months().stream().map(StartingPicture.Month::spent).filter(java.util.Objects::nonNull).toList();
+    List<BigDecimal> withSpend = spent.stream().filter(v -> v.signum() > 0).toList();
+    BigDecimal usual = withSpend.isEmpty() ? BigDecimal.ZERO : whole(BudgetRule.median(withSpend));
+    BigDecimal bills =
+        p.bills() == null
+            ? BigDecimal.ZERO
+            : p.bills().stream()
+                .map(StartingPicture.Bill::expectedAmount)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal suggested = BudgetRule.total(spent, bills);
+    return new StartingPicture(
+        p.trackingStartedOn(), p.periodFrom(), p.periodTo(), p.months(), usual, p.usualIncome(),
+        p.topCategories(), p.bills(), p.ownMoves(), p.messagesRead(), suggested, p.firstBudgetMonth(),
+        p.firstMonthReduced(), p.firstMonthAmount());
   }
 
   private String write(StartingPicture picture) {

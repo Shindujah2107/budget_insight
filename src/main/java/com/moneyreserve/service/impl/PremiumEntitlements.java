@@ -39,6 +39,29 @@ public class PremiumEntitlements {
         || grants.findAllByUserIdOrderByStartsOnDesc(userId).stream().anyMatch(g -> g.activeOn(today));
   }
 
+  /**
+   * What the customer's app shows about Premium (QA BUG-035): active today, and the last day of the
+   * grant in force (null for an open-ended settings entry, or when not active). Holds no staff
+   * names, reasons or references.
+   */
+  public Status status(UUID userId, LocalDate today) {
+    if (userId == null) {
+      return new Status(false, null);
+    }
+    LocalDate grantEnd =
+        grants.findAllByUserIdOrderByStartsOnDesc(userId).stream()
+            .filter(g -> g.activeOn(today))
+            .map(com.moneyreserve.domain.BiPremiumGrant::getEndsOn)
+            .max(LocalDate::compareTo)
+            .orElse(null);
+    if (grantEnd != null) {
+      return new Status(true, grantEnd);
+    }
+    return new Status(listed(userId, today), null);
+  }
+
+  public record Status(boolean active, LocalDate endsOn) {}
+
   /** On the operator's settings list (moneyreserve.insights.premium.user-ids). */
   boolean listed(UUID userId, LocalDate today) {
     for (String raw : properties.getPremium().getUserIds()) {

@@ -167,10 +167,22 @@ public final class PayloadNormaliser {
     return date;
   }
 
-  /** Merchant as the device parsed it, trimmed, or null. Never widened, never guessed. */
+  /**
+   * Merchant as the device parsed it, trimmed, or null. Never widened, never guessed. A channel word
+   * in the merchant slot (BOC: "POS/ATM Transaction", the shop is not in the SMS) is not a shop, so
+   * it is stored as "Card payment" (QA BUG-005) instead of looking like a merchant called "POS".
+   */
   public static String merchant(String raw) {
-    return trimToNull(raw);
+    String value = trimToNull(raw);
+    if (value != null && CHANNEL_ONLY.matcher(value).matches()) {
+      return CARD_PAYMENT;
+    }
+    return value;
   }
+
+  public static final String CARD_PAYMENT = "Card payment";
+  private static final java.util.regex.Pattern CHANNEL_ONLY =
+      java.util.regex.Pattern.compile("(?i)(POS|POS\\s*/\\s*ATM|POS\\s+(TRX|TXN|TRANSACTION)|CARD|DEBIT\\s+CARD)");
 
   private static String upper(String raw) {
     String value = trimToNull(raw);

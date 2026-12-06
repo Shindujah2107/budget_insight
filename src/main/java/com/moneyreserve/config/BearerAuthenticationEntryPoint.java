@@ -37,7 +37,11 @@ public class BearerAuthenticationEntryPoint implements AuthenticationEntryPoint 
         ApiError.of(
             code.getHttpStatus().value(),
             code.getCode(),
-            code.getDefaultMessage(),
+            // Same code either way (the app's signal); the wording fits a call that never had a
+            // session (QA BUG-042).
+            request.getHeader(HttpHeaders.AUTHORIZATION) == null
+                ? "Please log in to continue."
+                : code.getDefaultMessage(),
             request.getRequestURI()));
   }
 }
