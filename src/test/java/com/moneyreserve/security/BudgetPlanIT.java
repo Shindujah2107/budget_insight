@@ -38,7 +38,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * The month plan (V1.35.0): history from the ledger and the starting picture, the one rule for the
+ * The month plan (V1.35.0): history from the ledger only (the setup scan is ignored), the one rule for the
  * total and the category limits, last month at a glance, and limits on the first budget.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -115,7 +115,7 @@ class BudgetPlanIT {
   }
 
   @Test
-  @DisplayName("history: the tracked month from the ledger, earlier months from the starting picture")
+  @DisplayName("history: tracked months only; the setup scan's months are ignored; one month is used as it is")
   void planFromLedgerAndPicture() throws Exception {
     UUID user = UUID.randomUUID();
     grant(user);
@@ -176,11 +176,11 @@ class BudgetPlanIT {
     JsonNode plan = data(call(user, HttpMethod.GET, "/budget/plan?period=" + now, null));
     assertEquals(now.toString(), plan.path("period").asText());
     assertFalse(plan.path("budgetSet").asBoolean());
-    assertEquals(3, plan.path("basis").size(), plan.toString());
-    assertEquals("STARTING_PICTURE", plan.path("basis").get(0).path("source").asText());
-    assertEquals("TRACKED", plan.path("basis").get(2).path("source").asText());
-    // Median of 100,000 · 120,000 · 40,000.
-    assertEquals(100000, plan.path("suggestedTotal").asLong());
+    // The two starting-picture months (100,000 and 120,000) are left out: only last month counts.
+    assertEquals(1, plan.path("basis").size(), plan.toString());
+    assertEquals("TRACKED", plan.path("basis").get(0).path("source").asText());
+    // One tracked month: its actual spending, rounded to the nearest 5,000.
+    assertEquals(40000, plan.path("suggestedTotal").asLong());
 
     JsonNode previous = plan.path("previous");
     assertEquals(last.toString(), previous.path("period").asText());
@@ -191,13 +191,45 @@ class BudgetPlanIT {
     JsonNode rows = plan.path("limits");
     assertEquals("GROCERIES", rows.get(0).path("code").asText());
     assertTrue(rows.get(0).path("selected").asBoolean(), "had a limit last month: pre-ticked");
-    // Over last month, so it starts with the suggestion: median 32,000 + 10% = 35,200 → 35,500.
-    assertEquals(35500, rows.get(0).path("amount").asLong());
+    // Over last month, so it starts with the suggestion: last month's 40,000 + 10% = 44,000.
+    assertEquals(44000, rows.get(0).path("amount").asLong());
     assertEquals(10000, rows.get(0).path("lastLimit").asLong());
-    assertEquals("DINING_OUT", rows.get(1).path("code").asText());
-    assertFalse(rows.get(1).path("selected").asBoolean(), "new: offered, not ticked");
-    assertEquals(11000, rows.get(1).path("amount").asLong());
+    // Dining out was only in the setup scan: no suggestion from it.
+    for (JsonNode r : rows) assertFalse("DINING_OUT".equals(r.path("code").asText()), "scan-only category: " + plan);
     for (JsonNode r : rows) assertFalse("OTHER".equals(r.path("code").asText()), "no limit suggested for Other");
+  }
+
+  private void spend(UUID user, LocalDate day, long amount) throws Exception {
+    String sms =
+        "{\"deviceId\":\"dev-plan\",\"platform\":\"ANDROID\",\"messages\":[{\"idempotencyKey\":\"plan-"
+            + UUID.randomUUID().toString().substring(0, 12)
+            + "\",\"bankCode\":\"7083\",\"messageType\":\"ACCOUNT_TXN\",\"parsedAt\":\"" + OffsetDateTime.now()
+            + "\",\"amount\":\"" + amount + ".00\",\"currency\":\"LKR\",\"direction\":\"DEBIT\",\"merchant\":\"Keells Super\",\"txnDate\":\""
+            + day + "\",\"instrumentType\":\"BANK\"}]}";
+    assertEquals(1, data(call(user, HttpMethod.POST, "/messages/ingest", sms)).path("accepted").asInt());
+  }
+
+  @Test
+  @DisplayName("two tracked months: the median, for the total and per category")
+  void planFromTwoTrackedMonths() throws Exception {
+    UUID user = UUID.randomUUID();
+    grant(user);
+    startOn(user, now.minusMonths(2).atDay(1));
+    spend(user, now.minusMonths(2).atDay(5), 30000);
+    spend(user, now.minusMonths(1).atDay(5), 50000);
+    UUID groceries = category("GROCERIES", "Groceries").getId();
+    transactions.findAll().stream()
+        .filter(t -> user.equals(t.getUserId()))
+        .forEach(t -> { t.setCategoryId(groceries); transactions.save(t); });
+
+    JsonNode plan = data(call(user, HttpMethod.GET, "/budget/plan?period=" + now, null));
+    assertEquals(2, plan.path("basis").size(), plan.toString());
+    // Median of 30,000 and 50,000 = 40,000.
+    assertEquals(40000, plan.path("suggestedTotal").asLong());
+    JsonNode rows = plan.path("limits");
+    assertEquals("GROCERIES", rows.get(0).path("code").asText());
+    // Median 40,000 + 10% = 44,000.
+    assertEquals(44000, rows.get(0).path("amount").asLong());
   }
 
   @Test

@@ -44,9 +44,17 @@ final class BudgetRule {
 
   /** The suggested monthly total from the months' spending, or null with too little history. */
   static BigDecimal total(Collection<BigDecimal> monthTotals, BigDecimal billsTotal) {
+    return total(monthTotals, billsTotal, MIN_MONTHS);
+  }
+
+  /**
+   * As {@link #total(Collection, BigDecimal)}, with the fewest months that may carry a suggestion.
+   * The month plan passes 1: its history is tracked months only, so one real month is trusted.
+   */
+  static BigDecimal total(Collection<BigDecimal> monthTotals, BigDecimal billsTotal, int minMonths) {
     List<BigDecimal> withData = new ArrayList<>();
     for (BigDecimal v : monthTotals) if (v != null && v.signum() > 0) withData.add(v);
-    if (withData.size() < MIN_MONTHS) return null;
+    if (withData.isEmpty() || withData.size() < minMonths) return null;
     BigDecimal step = BigDecimal.valueOf(TOTAL_STEP);
     BigDecimal rounded = median(withData).divide(step, 0, RoundingMode.HALF_UP).multiply(step);
     if (rounded.signum() <= 0) rounded = step;
@@ -58,8 +66,16 @@ final class BudgetRule {
 
   /** The suggested limit for one category from its spend per month (zeros included), or null. */
   static BigDecimal cap(Collection<BigDecimal> monthly) {
+    return cap(monthly, MIN_MONTHS);
+  }
+
+  /**
+   * As {@link #cap(Collection)}, with the fewest months the category must appear in. With one
+   * month of history the limit is that month's spend plus the room.
+   */
+  static BigDecimal cap(Collection<BigDecimal> monthly, int minMonths) {
     long seen = monthly.stream().filter(v -> v != null && v.signum() > 0).count();
-    if (seen < MIN_MONTHS) return null;
+    if (seen == 0 || seen < minMonths) return null;
     List<BigDecimal> values = new ArrayList<>();
     for (BigDecimal v : monthly) values.add(v == null ? BigDecimal.ZERO : v);
     BigDecimal withRoom =

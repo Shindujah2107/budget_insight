@@ -10,7 +10,6 @@ import com.moneyreserve.domain.BiUserBill;
 import com.moneyreserve.domain.BillCadence;
 import com.moneyreserve.domain.BillStatus;
 import com.moneyreserve.dto.BudgetPlan;
-import com.moneyreserve.dto.StartingPicture;
 import com.moneyreserve.repository.BiAppUserRepository;
 import com.moneyreserve.repository.BiBudgetCategoryLimitRepository;
 import com.moneyreserve.repository.BiBudgetRepository;
@@ -40,10 +39,12 @@ import org.springframework.transaction.annotation.Transactional;
  * The month plan (V1.35.0): last month at a glance, the suggested total and suggested category
  * limits for the month being planned, all from {@link BudgetRule}.
  *
- * <p>History: up to {@value #BASIS_MONTHS} complete months before the planned one. A month the
- * customer tracked comes from the ledger; a month before the tracking start comes from the
- * starting picture (its summary figures, nothing else). The month tracking started in counts only
- * when it started before the 10th, so a few days are not taken for a month. Spend leaves out cash
+ * <p>History: up to {@value #BASIS_MONTHS} complete months before the planned one that the
+ * customer tracked, from the ledger. Months before the tracking start (the setup scan of old SMS)
+ * are not used: that scan only sees the formats and banks the app knew then, so it under-counts
+ * (QA, 7 Dec 2026). The month tracking started in counts only when it started before the 10th, so
+ * a few days are not taken for a month. With two or more tracked months the suggestion is their
+ * median; with one, that month's actual spending (total and per category, with the usual room). Spend leaves out cash
  * withdrawals and moves between own accounts (the ledger's spend queries do), and refunds, which
  * are money in.
  */
@@ -65,7 +66,6 @@ public class BudgetPlanService {
   private final BiTransactionRepository transactions;
   private final BiCategoryRepository categories;
   private final BiUserBillRepository bills;
-  private final StartingPictureService pictures;
 
   /** A month of history: total spend and spend per category code. */
   record MonthSpend(YearMonth month, BigDecimal total, Map<String, BigDecimal> byCategory, String source) {}
@@ -81,23 +81,12 @@ public class BudgetPlanService {
     Map<String, String> names = new HashMap<>();
     byId.values().forEach(c -> names.put(c.getCode(), c.getNameEn()));
 
-    Map<YearMonth, StartingPicture.Month> pictureMonths = new HashMap<>();
-    if (start != null) {
-      pictures
-          .get(caller)
-          .ifPresent(p -> p.months().forEach(m -> pictureMonths.put(YearMonth.parse(m.month()), m)));
-    }
-
     // History: complete months before the planned one, newest first, up to three.
     List<MonthSpend> history = new ArrayList<>();
     for (int back = 1; back <= LOOK_BACK && history.size() < BASIS_MONTHS; back++) {
       YearMonth m = period.minusMonths(back);
       if (!m.isBefore(today)) continue; // not complete yet
-      if (start != null && m.atEndOfMonth().isBefore(start)) {
-        StartingPicture.Month pm = pictureMonths.get(m);
-        if (pm != null) history.add(fromPicture(m, pm));
-        continue;
-      }
+      if (start != null && m.atEndOfMonth().isBefore(start)) break; // before tracking: none older either
       if (start != null && YearMonth.from(start).equals(m) && start.getDayOfMonth() >= PARTIAL_FROM_DAY) continue;
       history.add(ledger(userId, m, byId));
     }
@@ -105,7 +94,10 @@ public class BudgetPlanService {
     java.util.Collections.reverse(oldestFirst);
 
     BigDecimal billsTotal = billsTotal(userId);
-    BigDecimal suggestedTotal = BudgetRule.total(history.stream().map(MonthSpend::total).toList(), billsTotal);
+    // One tracked month is enough: its actual spending is the suggestion (Roch, 7 Dec 2026).
+    int minMonths = 1;
+    BigDecimal suggestedTotal =
+        BudgetRule.total(history.stream().map(MonthSpend::total).toList(), billsTotal, minMonths);
 
     // Suggested limits per category over the same months (zero where a month had none).
     Map<String, BigDecimal> suggested = new LinkedHashMap<>();
@@ -114,7 +106,7 @@ public class BudgetPlanService {
     for (String code : codes) {
       if (NO_LIMIT.contains(code)) continue;
       List<BigDecimal> series = history.stream().map(h -> h.byCategory().getOrDefault(code, BigDecimal.ZERO)).toList();
-      BigDecimal cap = BudgetRule.cap(series);
+      BigDecimal cap = BudgetRule.cap(series, minMonths);
       if (cap != null) suggested.put(code, cap);
     }
 
@@ -161,11 +153,6 @@ public class BudgetPlanService {
       total = total.add(amount);
     }
     return new MonthSpend(m, whole(total), by, "TRACKED");
-  }
-
-  private static MonthSpend fromPicture(YearMonth m, StartingPicture.Month pm) {
-    Map<String, BigDecimal> by = pm.categories() == null ? Map.of() : pm.categories();
-    return new MonthSpend(m, pm.spent() == null ? BigDecimal.ZERO : pm.spent(), by, "STARTING_PICTURE");
   }
 
   /** Last month at a glance; none when it was before tracking started or has not begun yet. */

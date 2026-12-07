@@ -46,4 +46,16 @@ class BudgetRuleTest {
     assertEquals(BigDecimal.valueOf(4500), BudgetRule.cap(of(0, 4000, 5000)), "a month without it counts as zero");
     assertNull(BudgetRule.cap(of(0, 80000, 0)));
   }
+
+  @Test
+  @DisplayName("month plan, one tracked month (minMonths 1): that month as it is; still nothing without spending")
+  void oneTrackedMonth() {
+    assertEquals(BigDecimal.valueOf(25000), BudgetRule.total(of(23400), null, 1));
+    assertEquals(BigDecimal.valueOf(30000), BudgetRule.total(of(23400), BigDecimal.valueOf(27100), 1), "not below bills");
+    assertNull(BudgetRule.total(of(0), null, 1));
+    assertNull(BudgetRule.total(List.of(), null, 1));
+    assertEquals(BigDecimal.valueOf(9000), BudgetRule.cap(of(8000), 1), "8,000 + 10% = 8,800 → 9,000");
+    assertNull(BudgetRule.cap(of(0), 1));
+    assertNull(BudgetRule.cap(of(0, 80000, 0), 1), "once in three months is still not a habit");
+  }
 }
