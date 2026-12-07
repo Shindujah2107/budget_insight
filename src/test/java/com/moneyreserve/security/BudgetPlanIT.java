@@ -233,6 +233,50 @@ class BudgetPlanIT {
   }
 
   @Test
+  @DisplayName("keep last month's budget (the reminder's one-tap Keep): target and category limits copied")
+  void keepLastMonth() throws Exception {
+    UUID user = UUID.randomUUID();
+    grant(user);
+    YearMonth last = now.minusMonths(1);
+    startOn(user, last.atDay(1));
+    UUID groceries = category("GROCERIES", "Groceries").getId();
+    BiBudget budget =
+        budgets.save(
+            BiBudget.builder()
+                .id(UUID.randomUUID())
+                .userId(user)
+                .periodStart(last.atDay(1))
+                .periodEnd(last.atEndOfMonth())
+                .overallLimit(BigDecimal.valueOf(50000))
+                .currency("LKR")
+                .createdAt(OffsetDateTime.now())
+                .updatedAt(OffsetDateTime.now())
+                .build());
+    limits.save(
+        BiBudgetCategoryLimit.builder()
+            .id(UUID.randomUUID())
+            .budgetId(budget.getId())
+            .categoryId(groceries)
+            .limitAmount(BigDecimal.valueOf(10000))
+            .alertThresholdPct((short) 80)
+            .createdAt(OffsetDateTime.now())
+            .updatedAt(OffsetDateTime.now())
+            .build());
+    assertFalse(data(call(user, HttpMethod.GET, "/budget/plan?period=" + now, null)).path("budgetSet").asBoolean());
+
+    JsonNode kept = data(call(user, HttpMethod.PUT, "/budget", "{\"period\":\"" + now + "\",\"rollForward\":true}"));
+    assertTrue(kept.path("budgetSet").asBoolean(), kept.toString());
+    assertEquals(0, new BigDecimal(kept.path("overallLimit").asText()).compareTo(BigDecimal.valueOf(50000)));
+    assertEquals(1, kept.path("categoryLimits").size(), kept.toString());
+    assertEquals("GROCERIES", kept.path("categoryLimits").get(0).path("categoryCode").asText());
+    assertEquals(0, new BigDecimal(kept.path("categoryLimits").get(0).path("limitAmount").asText()).compareTo(BigDecimal.valueOf(10000)));
+
+    // The month now has a budget, so the reminders stop; last month is untouched.
+    assertTrue(data(call(user, HttpMethod.GET, "/budget/plan?period=" + now, null)).path("budgetSet").asBoolean());
+    assertEquals(1, limits.findAllByBudgetId(budget.getId()).size());
+  }
+
+  @Test
   @DisplayName("too little history: no suggested total; the month being planned may already have a budget")
   void tooLittleHistory() throws Exception {
     UUID user = UUID.randomUUID();
