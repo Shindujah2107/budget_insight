@@ -85,6 +85,7 @@ public class InsightsMapper {
         .nameTa(category.getNameTa())
         .active(!Boolean.FALSE.equals(category.getIsActive()))
         .spendBucket(category.getSpendBucket())
+        .kind(category.getKind() == null ? BiCategory.KIND_SPEND : category.getKind())
         .build();
   }
 

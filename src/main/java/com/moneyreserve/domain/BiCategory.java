@@ -77,6 +77,19 @@ public class BiCategory {
   public static final String TYPE_FLEXIBLE = "FLEXIBLE";
   public static final String TYPE_EXCLUDED = "EXCLUDED";
 
+  /**
+   * What the category holds (V1.36.0): SPEND (money going out, the default) or INCOME (money coming
+   * in: Salary, Business…). Income categories are only for money in; they never take a budget or a
+   * payment.
+   */
+  @Column(name = "kind", nullable = false, length = 8)
+  private String kind;
+
+  public static final String KIND_SPEND = "SPEND";
+  public static final String KIND_INCOME = "INCOME";
+  /** Money in whose bank text says SALARY gets this category. */
+  public static final String SALARY_CODE = "SALARY";
+
   @Column(name = "sort_order", nullable = false)
   private Short sortOrder;
 
@@ -100,6 +113,9 @@ public class BiCategory {
     if (this.isActive == null) {
       this.isActive = Boolean.TRUE;
     }
+    if (this.kind == null) {
+      this.kind = KIND_SPEND;
+    }
     if (this.sortOrder == null) {
       this.sortOrder = 0;
     }
@@ -108,6 +124,11 @@ public class BiCategory {
   @PreUpdate
   protected void onUpdate() {
     this.updatedAt = OffsetDateTime.now();
+  }
+
+  /** An income category (Salary, Business…): only for money coming in. */
+  public boolean isIncome() {
+    return KIND_INCOME.equals(kind);
   }
 
   public boolean isFallback() {

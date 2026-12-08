@@ -420,6 +420,10 @@ public class BudgetServiceImpl implements BudgetService {
               .findByCodeAndIsActiveTrue(code)
               .orElseThrow(
                   () -> new BudgetInsightsException(ErrorCode.INSIGHTS_CATEGORY_INVALID));
+      // Income (Salary, Business…) is money in: it never takes a spending cap (V1.36.0).
+      if (category.isIncome()) {
+        throw new BudgetInsightsException(ErrorCode.INSIGHTS_CATEGORY_INVALID);
+      }
 
       BigDecimal amount = item.getLimitAmount();
       if (amount == null || amount.signum() <= 0) {

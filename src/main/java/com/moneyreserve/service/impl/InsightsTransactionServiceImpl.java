@@ -142,6 +142,7 @@ public class InsightsTransactionServiceImpl implements InsightsTransactionServic
     BiCategory auto = decision.category();
     boolean chosen = request.getCategoryId() != null;
     BiCategory category = chosen ? queries.requireCategory(request.getCategoryId()) : auto;
+    requireFits(category, direction(request.getDirection()));
 
     BiAccount account = resolveAccount(userId, request.getAccountId());
     String currency =
@@ -265,7 +266,9 @@ public class InsightsTransactionServiceImpl implements InsightsTransactionServic
       sms.setUserBillId(request.getUserBillId());
     }
     if (request.getCategoryId() != null && !request.getCategoryId().equals(before)) {
-      sms.setCategoryId(queries.requireCategory(request.getCategoryId()).getId());
+      BiCategory chosen = queries.requireCategory(request.getCategoryId());
+      requireFits(chosen, sms.getDirection());
+      sms.setCategoryId(chosen.getId());
       sms.setIsUserCategorised(Boolean.TRUE);
       sms.setCategorySource(CategorySource.USER);
     }
@@ -293,6 +296,25 @@ public class InsightsTransactionServiceImpl implements InsightsTransactionServic
         .breakdown(queries.breakdown(userId, periodFor(from, to, txn.getTxnDate())))
         .duplicate(Boolean.TRUE)
         .build();
+  }
+
+  /**
+   * Income categories (Salary, Business…) are only for money coming in: a payment or anything else
+   * going out is refused one (V1.36.0).
+   */
+  /** Whether a category (active or not) is an income one; an unknown id is not. */
+  private boolean isIncome(UUID categoryId) {
+    try {
+      return queries.requireCategory(categoryId).isIncome();
+    } catch (BudgetInsightsException e) {
+      return false;
+    }
+  }
+
+  private static void requireFits(BiCategory category, TxnDirection direction) {
+    if (category != null && category.isIncome() && !TxnDirection.CREDIT.equals(direction)) {
+      throw new BudgetInsightsException(ErrorCode.INSIGHTS_CATEGORY_INVALID);
+    }
   }
 
   private static String merchantKey(String merchant) {
@@ -353,6 +375,7 @@ public class InsightsTransactionServiceImpl implements InsightsTransactionServic
     if (request.getCategoryId() != null
         && !Objects.equals(request.getCategoryId(), previousCategoryId)) {
       BiCategory category = queries.requireCategory(request.getCategoryId());
+      requireFits(category, txn.getDirection());
       txn.setCategoryId(category.getId());
       // The latch. From here on the categorisation engine is a spectator on this row.
       txn.setIsUserCategorised(Boolean.TRUE);
@@ -366,6 +389,7 @@ public class InsightsTransactionServiceImpl implements InsightsTransactionServic
     if (Boolean.TRUE.equals(request.getApplyToMerchant())
         && txn.getMerchant() != null
         && txn.getCategoryId() != null) {
+      boolean income = isIncome(txn.getCategoryId());
       String key = categorisation.remember(userId, txn.getMerchant(), txn.getCategoryId());
       if (key != null) {
         sameMerchant =
@@ -373,6 +397,8 @@ public class InsightsTransactionServiceImpl implements InsightsTransactionServic
                 .filter(t -> !t.getId().equals(txn.getId()))
                 .filter(t -> key.equals(merchantKey(t.getMerchant())))
                 .filter(t -> !Objects.equals(t.getCategoryId(), txn.getCategoryId()))
+                // An income category only ever moves money in from the same payer.
+                .filter(t -> !income || TxnDirection.CREDIT.equals(t.getDirection()))
                 .toList();
       }
     }

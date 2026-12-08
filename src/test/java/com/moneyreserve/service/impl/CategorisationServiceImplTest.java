@@ -210,4 +210,47 @@ class CategorisationServiceImplTest {
     when(userChoices.save(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> i.getArgument(0));
     assertEquals("KEELLS SUPER", service.remember(user, "Keells  super", DINING));
   }
+
+  // ---- V1.36.0 income categories ------------------------------------------------------------
+
+  private static BiCategory income(UUID id, String code) {
+    return BiCategory.builder().id(id).code(code).nameEn(code).iconKey("ic").isActive(true)
+        .kind(BiCategory.KIND_INCOME).build();
+  }
+
+  @Test
+  @DisplayName("money in that the bank calls a salary is Salary; money out never is")
+  void salaryCreditIsSalary() {
+    UUID salary = UUID.randomUUID();
+    lenient().when(categories.findByCodeAndIsActiveTrue(BiCategory.SALARY_CODE))
+        .thenReturn(Optional.of(income(salary, BiCategory.SALARY_CODE)));
+    assertEquals("SALARY", service.decide(
+        new CategorisationInput("SALARY ACME LANKA PVT LTD", null, TxnDirection.CREDIT)).category().getCode());
+    assertEquals("SALARY", service.decide(
+        new CategorisationInput("Dec salaries", null, TxnDirection.CREDIT)).category().getCode());
+    assertEquals("OTHER", service.decide(
+        new CategorisationInput("SALARY ACME LANKA PVT LTD", null, TxnDirection.DEBIT)).category().getCode());
+    assertEquals("OTHER", service.decide(
+        new CategorisationInput("SALARYMAN NOODLES", null, TxnDirection.CREDIT)).category().getCode());
+  }
+
+  @Test
+  @DisplayName("a rule pointing at an income category never names money going out")
+  void incomeRuleSkippedForDebit() {
+    UUID business = UUID.randomUUID();
+    lenient().when(categories.findById(business)).thenReturn(Optional.of(income(business, "BUSINESS")));
+    rules.add(rule("ACME", MatchType.PREFIX, business, 5));
+    rules.add(rule("ACME", MatchType.PREFIX, DINING, 10));
+    assertEquals("DINING_OUT", service.decide(
+        new CategorisationInput("ACME", null, TxnDirection.DEBIT)).category().getCode());
+    assertEquals("BUSINESS", service.decide(
+        new CategorisationInput("ACME", null, TxnDirection.CREDIT)).category().getCode());
+  }
+
+  @Test
+  @DisplayName("income categories report themselves; a category without a kind is spending")
+  void kindDefaults() {
+    assertEquals(true, income(UUID.randomUUID(), "SALARY").isIncome());
+    assertEquals(false, category(UUID.randomUUID(), "WORK", true).isIncome());
+  }
 }

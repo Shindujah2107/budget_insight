@@ -45,4 +45,6 @@ public class CategoryDto {
 
   /** 50/30/20 bucket: NEEDS, WANTS or SAVINGS; absent when not counted. */
   private String spendBucket;
+  /** SPEND or INCOME (V1.36.0): income categories are only offered for money coming in. */
+  private String kind;
 }

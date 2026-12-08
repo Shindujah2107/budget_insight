@@ -72,7 +72,8 @@ public class CategorisationServiceImpl implements CategorisationService {
           userChoices
               .findByUserIdAndMerchantKey(userId, key)
               .flatMap(c -> categories.findById(c.getCategoryId()))
-              .filter(c -> Boolean.TRUE.equals(c.getIsActive()));
+              .filter(c -> Boolean.TRUE.equals(c.getIsActive()))
+              .filter(c -> fits(c, input.direction()));
       if (chosen.isPresent()) {
         return new Decision(chosen.get(), CategorySource.USER);
       }
@@ -114,8 +115,18 @@ public class CategorisationServiceImpl implements CategorisationService {
       return new Decision(fallback(), CategorySource.FALLBACK);
     }
 
+    // ---- Money in that the bank calls a salary is Salary (V1.36.0).
+    if (com.moneyreserve.domain.TxnDirection.CREDIT.equals(input.direction()) && salary(input.merchant())) {
+      Optional<BiCategory> salary =
+          categories.findByCodeAndIsActiveTrue(BiCategory.SALARY_CODE).filter(BiCategory::isIncome);
+      if (salary.isPresent()) {
+        return new Decision(salary.get(), CategorySource.RULE);
+      }
+    }
+
     // ---- L0: decided by message type alone.
-    Optional<BiCategory> byType = byMessageType(input.messageType());
+    Optional<BiCategory> byType =
+        byMessageType(input.messageType()).filter(c -> fits(c, input.direction()));
     if (byType.isPresent()) {
       return new Decision(byType.get(), CategorySource.RULE);
     }
@@ -138,6 +149,9 @@ public class CategorisationServiceImpl implements CategorisationService {
     for (MerchantRuleMatcher.Match<BiMerchantCategoryMap> match : ranked) {
       BiMerchantCategoryMap rule = match.rule();
       Optional<BiCategory> hit = categories.findById(rule.getCategoryId());
+      if (hit.isPresent() && !fits(hit.get(), input.direction())) {
+        continue; // an income category never names money going out
+      }
       if (hit.isPresent() && Boolean.TRUE.equals(hit.get().getIsActive())) {
         return new Decision(hit.get(), CategorySource.RULE);
       }
@@ -149,6 +163,20 @@ public class CategorisationServiceImpl implements CategorisationService {
     // the highest-volume statement in the service; the admin's uncategorised-merchant report
     // aggregates these instead.
     return new Decision(fallback(), CategorySource.FALLBACK);
+  }
+
+  private static final java.util.regex.Pattern SALARY =
+      java.util.regex.Pattern.compile("(?<![A-Z])SALAR(?:Y|IES)(?![A-Z])");
+
+  /** True when the bank's text for money in says it is a salary ("SALARY ACME LANKA PVT LTD"). */
+  static boolean salary(String merchant) {
+    String key = MerchantRuleMatcher.normalise(merchant);
+    return key != null && SALARY.matcher(key).find();
+  }
+
+  /** Income categories (Salary, Business…) are only for money coming in. */
+  private static boolean fits(BiCategory category, com.moneyreserve.domain.TxnDirection direction) {
+    return !category.isIncome() || com.moneyreserve.domain.TxnDirection.CREDIT.equals(direction);
   }
 
   @Override
