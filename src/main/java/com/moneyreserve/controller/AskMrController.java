@@ -8,6 +8,7 @@ import com.moneyreserve.exception.CallerUnidentifiedException;
 import com.moneyreserve.exception.ErrorCode;
 import com.moneyreserve.service.impl.AskMrServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -89,10 +90,13 @@ public class AskMrController {
   @GetMapping("/worth-knowing")
   public ResponseEntity<?> worthKnowing(
       @AuthenticationPrincipal Caller caller,
-      @RequestParam(name = "accountId", required = false) List<UUID> accountIds) {
+      @RequestParam(name = "accountId", required = false) List<UUID> accountIds,
+      @Parameter(description = "Categories the app already shows today (\"What changed?\"): never the card, and not counted as shown")
+          @RequestParam(name = "skipCategoryId", required = false)
+          List<UUID> skipCategoryIds) {
     requireCaller(caller);
     ResponseEntity<?> off = insightsOff();
-    return off != null ? off : ok(askMr.worthKnowing(caller.userId(), accountIds));
+    return off != null ? off : ok(askMr.worthKnowing(caller.userId(), accountIds, skipCategoryIds));
   }
 
   @Operation(summary = "Dismiss a \"Worth knowing\" card")

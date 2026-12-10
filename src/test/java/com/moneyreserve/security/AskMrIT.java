@@ -860,6 +860,27 @@ class AskMrIT {
   }
 
   @Test
+  @DisplayName("Worth knowing: categories the app already shows are skipped, and a skipped change is not counted as shown")
+  void worthKnowingSkipsWhatTheAppShows() throws Exception {
+    monthAnswersAvailable();
+    settings(true, true, 1);
+    UUID user = diningUp();
+    assertTrue(
+        ok(user, "/worth-knowing?skipCategoryId=" + dining + "&skipCategoryId=" + fuel).path("card").isMissingNode(),
+        "both changes are on screen already");
+    assertTrue(worth.findByUserIdAndShownOnGreaterThanEqual(user, today.minusDays(30)).isEmpty(), "nothing recorded");
+    // The next visit (an older app, or What changed not showing) still gets the card: no week's
+    // card used, no topic blocked.
+    assertEquals("CATEGORY:DINING_OUT:UP", ok(user, "/worth-knowing").path("card").path("topic").asText());
+
+    UUID other = diningUp();
+    assertEquals("CATEGORY:FUEL:DOWN", ok(other, "/worth-knowing?skipCategoryId=" + dining).path("card").path("topic").asText());
+    // Once a card is shown today, skipping its category hides it without picking another.
+    assertTrue(ok(other, "/worth-knowing?skipCategoryId=" + fuel).path("card").isMissingNode());
+    assertEquals(1, worth.findByUserIdAndShownOnGreaterThanEqual(other, today.minusDays(30)).size());
+  }
+
+  @Test
   @DisplayName("Worth knowing: at most N a week, and a topic shown in the last 14 days is skipped")
   void worthKnowingLimits() throws Exception {
     monthAnswersAvailable();

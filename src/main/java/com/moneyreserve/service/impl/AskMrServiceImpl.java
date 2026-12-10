@@ -1169,6 +1169,17 @@ public class AskMrServiceImpl {
    */
   @Transactional
   public AskMrWorthKnowing worthKnowing(UUID userId, List<UUID> accountIds) {
+    return worthKnowing(userId, accountIds, null);
+  }
+
+  /**
+   * As above, never about a category in {@code skipCategoryIds}: ones the app already shows today
+   * in "What changed?". A skipped change is not recorded, so it uses none of the week's cards and
+   * blocks no topic. Older apps send none and get the card as before.
+   */
+  @Transactional
+  public AskMrWorthKnowing worthKnowing(UUID userId, List<UUID> accountIds, List<UUID> skipCategoryIds) {
+    Set<UUID> skip = skipCategoryIds == null ? Set.of() : new HashSet<>(skipCategoryIds);
     Access a = access(userId);
     AskMrSettings s = a.settings();
     LocalDate today = today();
@@ -1202,7 +1213,7 @@ public class AskMrServiceImpl {
       List<BiTransaction> c = curBy.getOrDefault(id, List.of());
       List<BiTransaction> p = prevBy.getOrDefault(id, List.of());
       BigDecimal diff = sum(c).subtract(sum(p));
-      if (cats.get(id) != null && meaningful(diff, sum(p), s)) {
+      if (cats.get(id) != null && !skip.contains(id) && meaningful(diff, sum(p), s)) {
         changes.add(new CategoryChange(id, c, p, diff));
       }
     }
