@@ -1,5 +1,6 @@
 package com.moneyreserve.dto;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,6 +21,8 @@ import java.util.List;
  * @param whatChanged "What changed?" (Premium Insights) is available to entitled customers; it
  *     never grants Premium (V1.28.0)
  * @param askMr Ask MR settings (V1.29.0); absent in older drafts, which read as the defaults (off)
+ * @param proEarlyAccessUntil Pro early access (V1.37.0): every customer is Premium through this
+ *     day; null (and absent in older drafts) is off
  */
 public record AdminBudgetPolicyState(
     int needsPct,
@@ -32,12 +35,41 @@ public record AdminBudgetPolicyState(
     boolean alertCategoryExceeded,
     boolean alertBudgetExceeded,
     boolean whatChanged,
-    AskMrSettings askMr) {
+    AskMrSettings askMr,
+    LocalDate proEarlyAccessUntil) {
 
   public AdminBudgetPolicyState {
     if (askMr == null) {
       askMr = AskMrSettings.DEFAULTS;
     }
+  }
+
+  /** The fields before V1.37.0 (no Pro early access). */
+  public AdminBudgetPolicyState(
+      int needsPct,
+      int wantsPct,
+      int savingsPct,
+      int trailingMonths,
+      int defaultAlertPct,
+      int paceTolerancePct,
+      boolean alertCategoryApproaching,
+      boolean alertCategoryExceeded,
+      boolean alertBudgetExceeded,
+      boolean whatChanged,
+      AskMrSettings askMr) {
+    this(
+        needsPct,
+        wantsPct,
+        savingsPct,
+        trailingMonths,
+        defaultAlertPct,
+        paceTolerancePct,
+        alertCategoryApproaching,
+        alertCategoryExceeded,
+        alertBudgetExceeded,
+        whatChanged,
+        askMr,
+        null);
   }
 
   /** The fields before V1.29.0 (Ask MR at its defaults, off). */

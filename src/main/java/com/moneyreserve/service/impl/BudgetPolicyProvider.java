@@ -96,7 +96,8 @@ public class BudgetPolicyProvider {
             or(p.getAskMrMinAmount(), com.moneyreserve.dto.AskMrSettings.DEFAULTS.minChangeAmount()),
             or(p.getAskMrMinPct(), com.moneyreserve.dto.AskMrSettings.DEFAULTS.minChangePct()),
             or(p.getAskMrEarlyDay(), com.moneyreserve.dto.AskMrSettings.DEFAULTS.earlyMonthDay()),
-            or(p.getAskMrOneOffTenths(), com.moneyreserve.dto.AskMrSettings.DEFAULTS.oneOffTenths())));
+            or(p.getAskMrOneOffTenths(), com.moneyreserve.dto.AskMrSettings.DEFAULTS.oneOffTenths())),
+        p.getProEarlyAccessUntil());
   }
 
   private static int or(Number v, int fallback) {

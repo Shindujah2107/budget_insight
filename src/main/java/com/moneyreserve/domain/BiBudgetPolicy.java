@@ -62,6 +62,10 @@ public class BiBudgetPolicy {
   @Column(name = "what_changed_on", nullable = false)
   private Boolean whatChangedOn = Boolean.FALSE;
 
+  /** Pro early access: every customer is Premium through this day; null = off (V1.37.0). */
+  @Column(name = "pro_early_access_until")
+  private java.time.LocalDate proEarlyAccessUntil;
+
   // Ask MR (Premium Insights, V1.29.0); see AskMrSettings.
   @Builder.Default
   @Column(name = "ask_mr_on", nullable = false)

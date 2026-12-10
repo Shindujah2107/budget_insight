@@ -442,6 +442,7 @@ public class AdminChangesetServiceImpl implements AdminChangesetService {
     row.setAskMrMinPct((short) ask.minChangePct());
     row.setAskMrEarlyDay((short) ask.earlyMonthDay());
     row.setAskMrOneOffTenths((short) ask.oneOffTenths());
+    row.setProEarlyAccessUntil(s.proEarlyAccessUntil());
     row.setUpdatedAt(OffsetDateTime.now());
     policies.saveAndFlush(row);
     return id;

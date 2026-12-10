@@ -22,7 +22,9 @@ public record AdminBudgetPolicyInput(
     /** "What changed? — Premium Insights" (V1.28.0); absent = off. */
     Boolean whatChanged,
     /** Ask MR settings (V1.29.0); absent = the defaults (off). */
-    AskMrSettings askMr) {
+    AskMrSettings askMr,
+    /** Pro early access (V1.37.0): every customer is Premium through this day; absent = off. */
+    java.time.LocalDate proEarlyAccessUntil) {
 
   public AdminBudgetPolicyState toState() {
     return new AdminBudgetPolicyState(
@@ -36,6 +38,7 @@ public record AdminBudgetPolicyInput(
         alertCategoryExceeded,
         alertBudgetExceeded,
         Boolean.TRUE.equals(whatChanged),
-        askMr);
+        askMr,
+        proEarlyAccessUntil);
   }
 }
