@@ -840,6 +840,26 @@ class AskMrIT {
   }
 
   @Test
+  @DisplayName("Worth knowing: a card from 4 payments on the same days last month; 3 are not enough")
+  void worthKnowingFewPayments() throws Exception {
+    monthAnswersAvailable();
+    settings(true, true, 2);
+    UUID four = premium();
+    history(four);
+    many(four, dining, 4, "1000.00", month.prevFrom(), month.prevTo(), "Cafe");
+    many(four, dining, 3, "4000.00", month.from(), month.to(), "Cafe");
+    JsonNode card = ok(four, "/worth-knowing").path("card");
+    assertEquals("CATEGORY:DINING_OUT:UP", card.path("topic").asText(), card.toString());
+    assertEquals("8000.00", card.path("delta").asText());
+
+    UUID three = premium();
+    history(three);
+    many(three, dining, 3, "1000.00", month.prevFrom(), month.prevTo(), "Cafe");
+    many(three, dining, 3, "4000.00", month.from(), month.to(), "Cafe");
+    assertTrue(ok(three, "/worth-knowing").path("card").isMissingNode());
+  }
+
+  @Test
   @DisplayName("Worth knowing: at most N a week, and a topic shown in the last 14 days is skipped")
   void worthKnowingLimits() throws Exception {
     monthAnswersAvailable();

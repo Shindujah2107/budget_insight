@@ -93,6 +93,11 @@ public class AskMrServiceImpl {
 
   static final int MIN_PREVIOUS_MONTH = 10;
   static final int MIN_CURRENT_MONTH = 3;
+  /**
+   * "Worth knowing" needs fewer payments than the month questions: one clear category change is
+   * enough for a card, and its "See why" (CATEGORY_CHANGE) has no minimum of its own.
+   */
+  static final int WORTH_MIN_PREVIOUS = 4;
   static final int MIN_PREVIOUS_WEEK = 3;
   static final int MIN_CURRENT_WEEK = 1;
   static final int UNCATEGORISED_NOTE_PCT = 20;
@@ -1184,7 +1189,7 @@ public class AskMrServiceImpl {
     LocalDate earliest = transactions.earliestRecordedOn(userId, sc.all(), sc.ids());
     List<BiTransaction> cur = list(userId, sc, w.from(), w.to());
     List<BiTransaction> prev = list(userId, sc, w.prevFrom(), w.prevTo());
-    if (earliest == null || earliest.isAfter(w.prevFrom()) || prev.size() < MIN_PREVIOUS_MONTH || cur.size() < MIN_CURRENT_MONTH) {
+    if (earliest == null || earliest.isAfter(w.prevFrom()) || prev.size() < WORTH_MIN_PREVIOUS || cur.size() < MIN_CURRENT_MONTH) {
       return new AskMrWorthKnowing();
     }
     Map<UUID, BiCategory> cats = categoriesOf(cur, prev);
