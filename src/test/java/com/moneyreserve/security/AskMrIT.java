@@ -763,6 +763,62 @@ class AskMrIT {
     assertEquals(0, a.path("tips").size());
   }
 
+  @Test
+  @DisplayName("WEEK: monthly bills are left out (with a note), rises are listed first, and the free answer links no locked reason")
+  void weekLeavesBillsOut() throws Exception {
+    settings(true, true, 2);
+    UUID user = premium();
+    history(user);
+    UUID rent = typed("RENT_HOUSING", "Rent", BiCategory.TYPE_BILL);
+    UUID shopping = ensure("SHOPPING", "Shopping", 9);
+    AskMrServiceImpl.Window w = AskMrServiceImpl.weekWindow(today, null);
+    // Last week: rent (a monthly bill) and four meals out. This week: one big shopping payment, two meals.
+    spend(user, rent, "45000.00", w.prevFrom(), "Landlord");
+    many(user, dining, 4, "1500.00", w.prevFrom(), w.prevTo(), "Cafe");
+    spend(user, shopping, "25000.00", w.from(), "Odel");
+    many(user, dining, 2, "1500.00", w.from(), w.to(), "Cafe");
+
+    JsonNode a = ok(user, "/weekly");
+    assertEquals("ANSWERED", a.path("status").asText(), a.toString());
+    // Everyday spending only: 28,000 this week against 6,000, not "down 23,000 thanks to rent".
+    assertEquals("INCREASE", a.path("headline").path("kind").asText(), a.toString());
+    assertEquals("28000.00", a.path("headline").path("amount").asText());
+    assertEquals("6000.00", a.path("headline").path("previous").asText());
+    assertEquals("28000.00", a.path("sideBySide").path("current").path("amount").asText());
+    JsonNode drivers = a.path("drivers");
+    assertTrue(drivers.size() >= 2, a.toString());
+    assertEquals(shopping.toString(), drivers.get(0).path("category").path("id").asText(), "the rise first");
+    assertEquals("CATEGORY_DOWN", drivers.get(1).path("kind").asText(), "the fall is still listed");
+    for (JsonNode d : drivers) {
+      assertNotEquals(rent.toString(), d.path("category").path("id").asText(), "a monthly bill is never a weekly reason");
+    }
+    assertEquals("WEEK_BILLS_LEFT_OUT", a.path("notes").get(0).path("kind").asText());
+
+    properties.getPremium().getUserIds().clear();
+    JsonNode free = ok(user, "/weekly");
+    assertTrue(free.path("premiumLocked").asBoolean());
+    for (JsonNode e : free.path("evidence")) {
+      assertTrue(e.path("category").isMissingNode() || e.path("category").isNull(), "no link names a locked reason: " + free);
+    }
+  }
+
+  @Test
+  @DisplayName("WEEK with no bills: no note, and a cheaper week still names its causes")
+  void weekWithoutBills() throws Exception {
+    settings(true, true, 2);
+    UUID user = premium();
+    history(user);
+    AskMrServiceImpl.Window w = AskMrServiceImpl.weekWindow(today, null);
+    many(user, dining, 4, "5000.00", w.prevFrom(), w.prevTo(), "Cafe");
+    many(user, dining, 1, "5000.00", w.from(), w.to(), "Cafe");
+    JsonNode a = ok(user, "/weekly");
+    assertEquals("DECREASE", a.path("headline").path("kind").asText(), a.toString());
+    assertEquals(dining.toString(), a.path("drivers").get(0).path("category").path("id").asText(), a.toString());
+    for (JsonNode n : a.path("notes")) {
+      assertNotEquals("WEEK_BILLS_LEFT_OUT", n.path("kind").asText());
+    }
+  }
+
   // ---- "Worth knowing" -----------------------------------------------------------------------------
 
   @Test

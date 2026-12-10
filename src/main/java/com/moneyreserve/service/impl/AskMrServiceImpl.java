@@ -383,7 +383,19 @@ public class AskMrServiceImpl {
     a.setTrend(null);
     a.setTopPlaces(null);
     if (a.getEvidence() != null) {
-      a.setEvidence(a.getEvidence().stream().filter(e -> "TRANSACTIONS".equals(e.getKind()) || "BUDGET".equals(e.getKind())).toList());
+      // Never a link that names a locked reason: transactions only for the headline's own category
+      // (or the whole period), and the budget.
+      UUID headlineCategory =
+          a.getHeadline() == null || a.getHeadline().getCategory() == null ? null : a.getHeadline().getCategory().getId();
+      a.setEvidence(
+          a.getEvidence().stream()
+              .filter(
+                  e ->
+                      "BUDGET".equals(e.getKind())
+                          || ("TRANSACTIONS".equals(e.getKind())
+                              && (e.getCategory() == null
+                                  || (headlineCategory != null && headlineCategory.equals(e.getCategory().getId())))))
+              .toList());
     }
   }
 
@@ -409,6 +421,17 @@ public class AskMrServiceImpl {
       return out.status("NOT_ENOUGH_DATA").build();
     }
     Map<UUID, BiCategory> cats = categoriesOf(cur, prev);
+    // A week against the week before: monthly bills (rent, electricity, a tracked bill) land in one
+    // week or the other, so they would read as a big rise or a "saving" that is only timing. The
+    // weekly answer compares everyday spending and says the bills were left out.
+    boolean billsLeftOut = false;
+    if (q == Question.WEEK) {
+      List<BiTransaction> curAll = cur;
+      List<BiTransaction> prevAll = prev;
+      cur = curAll.stream().filter(t -> !weeklyBill(t, cats)).toList();
+      prev = prevAll.stream().filter(t -> !weeklyBill(t, cats)).toList();
+      billsLeftOut = cur.size() < curAll.size() || prev.size() < prevAll.size();
+    }
     Map<UUID, List<BiTransaction>> curBy = byCategory(cur);
     Map<UUID, List<BiTransaction>> prevBy = byCategory(prev);
     Map<UUID, List<BiTransaction>> history =
@@ -458,15 +481,23 @@ public class AskMrServiceImpl {
     } else {
       out.headline(totalHeadline(diff, total, before, cur.size(), prev.size(), s, q == Question.WEEK ? "WEEK" : "TOTAL"));
       boolean down = diff.signum() < 0 && meaningful(diff, before, s);
-      for (CategoryChange c : changes) {
+      boolean week = q == Question.WEEK;
+      List<CategoryChange> considered = changes;
+      if (week) {
+        // What moved this week, rises first: a new big payment is worth knowing even in a cheaper week.
+        considered = new ArrayList<>(changes);
+        considered.sort(Comparator.comparing((CategoryChange c) -> c.diff().signum() > 0 ? 0 : 1));
+      }
+      for (CategoryChange c : considered) {
         if (drivers.size() >= MAX_DRIVERS) {
           break;
         }
-        if (down ? c.diff().signum() >= 0 : c.diff().signum() <= 0) {
+        boolean falling = c.diff().signum() < 0;
+        if (!week && (down ? !falling : c.diff().signum() <= 0)) {
           continue;
         }
         BiCategory changed = cats.get(c.id());
-        if (!down && BiCategory.TYPE_BILL.equals(typeOf(changed))) {
+        if (!falling && BiCategory.TYPE_BILL.equals(typeOf(changed))) {
           // A bill category that rose: "a bigger bill", not extra spending; no cut-back tip.
           drivers.add(categoryDriver("BILL_UP", c, cats));
           if (follow.isEmpty()) {
@@ -474,20 +505,20 @@ public class AskMrServiceImpl {
           }
           continue;
         }
-        Driver one = down ? null : oneOff(c.current(), history.getOrDefault(c.id(), List.of()), billsById, s);
+        Driver one = falling ? null : oneOff(c.current(), history.getOrDefault(c.id(), List.of()), billsById, s);
         if (one != null && dominates(one, c.diff())) {
           one.setCategory(category(c.id(), cats));
           drivers.add(one);
           evidence.add(transactionEvidence(one.getTransactionId()));
         } else {
-          drivers.add(categoryDriver(down ? "CATEGORY_DOWN" : "CATEGORY_UP", c, cats));
+          drivers.add(categoryDriver(falling ? "CATEGORY_DOWN" : "CATEGORY_UP", c, cats));
           if (evidence.stream().noneMatch(e -> "TRANSACTIONS".equals(e.getKind()))) {
             evidence.add(transactionsEvidence(c.id(), cats, w.from(), w.to(), sc));
           }
-          if (!down && q == Question.SPENDING_CHANGE && tipsOut.isEmpty() && cutBackTipFits(changed)) {
+          if (!falling && q == Question.SPENDING_CHANGE && tipsOut.isEmpty() && cutBackTipFits(changed)) {
             tipsOut.add(limitTip(userId, c.id(), cats, w, today, tipRows));
           }
-          if (!down && follow.isEmpty()) {
+          if (!falling && follow.isEmpty()) {
             follow.add(AskMrAnswer.FollowUp.builder().question(Question.CATEGORY_CHANGE.name()).category(category(c.id(), cats)).build());
           }
         }
@@ -509,6 +540,10 @@ public class AskMrServiceImpl {
       out.trend(trend(userId, sc, w, null, earliest));
     }
     List<Note> notes = notes(userId, sc, cur, total, w, today);
+    if (billsLeftOut) {
+      notes = new ArrayList<>(notes);
+      notes.add(0, Note.builder().kind("WEEK_BILLS_LEFT_OUT").build());
+    }
     if (notes.stream().anyMatch(n -> "UNCATEGORISED_HIGH".equals(n.getKind()))) {
       evidence.add(Evidence.builder().kind("UNCATEGORISED").from(w.from()).to(w.to()).build());
     }
@@ -1447,6 +1482,11 @@ public class AskMrServiceImpl {
         .nameTa(c.getNameTa())
         .type(c.getSpendType())
         .build();
+  }
+
+  /** Left out of a week-to-week comparison: a bill category's payment, or a payment of a tracked bill. */
+  static boolean weeklyBill(BiTransaction t, Map<UUID, BiCategory> cats) {
+    return t.getUserBillId() != null || BiCategory.TYPE_BILL.equals(typeOf(cats.get(t.getCategoryId())));
   }
 
   /** The category's type; not set behaves like FLEXIBLE. */
