@@ -158,6 +158,7 @@ class TrackingStartIT {
     assertEquals(200, built.getStatusCode().value(), built.getBody());
     JsonNode p = data(built);
     assertTrue(p.path("usualSpend").asLong() > 0);
+    assertTrue(p.path("suggestedBudget").isMissingNode(), "1.0.1: no suggested budget from the setup scan");
     assertEquals(4, p.path("messagesRead").asInt());
     assertTrue(pictures.findById(user).isPresent());
 

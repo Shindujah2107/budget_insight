@@ -80,15 +80,16 @@ class StartingPictureServiceTest {
   }
 
   @Test
-  @DisplayName("suggested budget: the one rule (median, nearest 5,000), never below the bills found")
-  void suggestedBudget() {
+  @DisplayName("suggested budget (1.0.1, tester feedback): none from the setup scan, however much history; usual spend still shown")
+  void noSuggestedBudget() {
     List<StartingPictureRequest.Item> items = new ArrayList<>();
     items.add(out("2026-09-10", "95000", "Keells"));
     items.add(out("2026-10-10", "180000", "Keells"));
     items.add(out("2026-11-10", "103000", "Keells"));
-    assertEquals(new BigDecimal("105000"), StartingPictureService.compute(START, items, List.of(), CATS).suggestedBudget());
-    // One month of spending is not enough history.
-    assertNull(StartingPictureService.compute(START, List.of(out("2026-10-10", "50000", "Keells")), List.of(), CATS).suggestedBudget());
+    StartingPicture p = StartingPictureService.compute(START, items, List.of(), CATS);
+    assertNull(p.suggestedBudget());
+    assertNull(p.firstMonthAmount());
+    assertEquals(new BigDecimal("103000"), p.usualSpend());
   }
 
   @Test
@@ -97,11 +98,10 @@ class StartingPictureServiceTest {
     List<StartingPictureRequest.Item> items = List.of(out("2026-10-10", "142300", "Keells"), out("2026-11-10", "142300", "Keells"));
     LocalDate start = LocalDate.of(2026, 12, 14);
     StartingPicture p = StartingPictureService.compute(start, items, List.of(), CATS);
-    assertEquals(new BigDecimal("140000"), p.suggestedBudget());
     assertEquals("2026-12", p.firstBudgetMonth());
     assertTrue(p.firstMonthReduced());
     // 18 of 31 days left: 140,000 × 18 / 31 = 81,290.
-    assertEquals(new BigDecimal("81290"), p.firstMonthAmount());
+    assertEquals(new BigDecimal("81290"), StartingPictureService.reducedAmount(new BigDecimal("140000"), start));
   }
 
   @Test
@@ -121,8 +121,6 @@ class StartingPictureServiceTest {
     assertEquals("2026-12", p.firstBudgetMonth());
     assertTrue(p.firstMonthReduced());
     // 28 of 31 days left: 150,000 × 28 / 31 = 135,484.
-    assertEquals(new BigDecimal("150000"), p.suggestedBudget());
-    assertEquals(new BigDecimal("135484"), p.firstMonthAmount());
     assertEquals(new BigDecimal("135484"), StartingPictureService.reducedAmount(new BigDecimal("150000"), start));
   }
 
@@ -137,7 +135,7 @@ class StartingPictureServiceTest {
   }
 
   @Test
-  @DisplayName("QA BUG-003: a picture stored with the old mean is read with the median rule")
+  @DisplayName("QA BUG-003 / 1.0.1: a stored picture is read with the median and without its old suggestion")
   void storedMeanIsReadWithTheMedian() {
     List<StartingPicture.Month> months =
         List.of(
@@ -151,7 +149,7 @@ class StartingPictureServiceTest {
             new BigDecimal("65000"), "2026-12", true, new BigDecimal("60000"));
     StartingPicture read = StartingPictureService.withCurrentRule(stored);
     assertEquals(0, new BigDecimal("45282").compareTo(read.usualSpend()));
-    assertEquals(0, new BigDecimal("45000").compareTo(read.suggestedBudget()));
-    assertEquals(0, new BigDecimal("60000").compareTo(read.firstMonthAmount()), "the applied first month is history");
+    assertNull(read.suggestedBudget(), "no suggestion from the setup scan, also for pictures stored with one");
+    assertNull(read.firstMonthAmount());
   }
 }

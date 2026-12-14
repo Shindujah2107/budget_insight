@@ -61,9 +61,10 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Bills: {@link BillDetector} on the window's payments (known billers, or any payee paid
  *       three times regularly).
  *   <li>Usual spend: the median of the counted months that have spending (V1.35.0).
- *   <li>Suggested budget: {@link BudgetRule#total}, the one rule shared with the month plan: the
- *       median rounded to the nearest 5,000, never below the bills found; none with fewer than two
- *       months of spending.
+ *   <li>Suggested budget: none (1.0.1, tester feedback). Money out of the accounts before tracking
+ *       includes transfers to people, card bill payments, loans and savings, and misses unticked
+ *       banks and cash, so a number from it was often wrong. The customer types their own; the
+ *       month plan suggests one from tracked months only.
  *   <li>First budget month (1.0.1, tester feedback): always the month tracking started, reduced to
  *       the days left (the start day included); the next month in full. Before this, a start from
  *       the 10th on left that month without a budget and Home asked for one again.
@@ -246,11 +247,8 @@ public class StartingPictureService {
       if (bills.size() >= MAX_BILLS) break;
     }
 
-    BigDecimal billsTotal = bills.stream().map(StartingPicture.Bill::expectedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-    BigDecimal suggested = BudgetRule.total(spent.values(), billsTotal);
     YearMonth startMonth = YearMonth.from(start);
     String firstMonth = startMonth.toString();
-    BigDecimal firstAmount = suggested == null ? null : reducedAmount(suggested, start);
 
     List<StartingPicture.Month> months = new ArrayList<>();
     for (YearMonth m : counted) {
@@ -260,7 +258,7 @@ public class StartingPictureService {
     }
     return new StartingPicture(
         start, from, to, months, usualSpend, usualIncome, top, bills, moves, raw == null ? 0 : raw.size(),
-        suggested, firstMonth, true, firstAmount);
+        null, firstMonth, true, null);
   }
 
   /** Calendar months with at least MIN_MONTH_DAYS days inside [from, to], oldest first. */
@@ -375,29 +373,21 @@ public class StartingPictureService {
   }
 
   /**
-   * Usual spend and the suggested budget from the stored months with today's rule (QA BUG-003):
-   * pictures built before V1.35.0 stored the mean, so "Your usual month" disagreed with the month
-   * plan's median suggestion. Recomputed on read; the stored summary is left as it was. The first
-   * month actually applied ({@code firstMonthAmount}) is history and is not changed.
+   * A stored picture read with today's rules, the stored summary left as it was: usual spend is the
+   * median (QA BUG-003; pictures before V1.35.0 stored the mean), and there is no suggested budget
+   * or first-month amount from it (1.0.1), also for pictures stored with one.
    */
   static StartingPicture withCurrentRule(StartingPicture p) {
-    if (p.months() == null || p.months().isEmpty()) return p;
-    List<BigDecimal> spent =
-        p.months().stream().map(StartingPicture.Month::spent).filter(java.util.Objects::nonNull).toList();
-    List<BigDecimal> withSpend = spent.stream().filter(v -> v.signum() > 0).toList();
-    BigDecimal usual = withSpend.isEmpty() ? BigDecimal.ZERO : whole(BudgetRule.median(withSpend));
-    BigDecimal bills =
-        p.bills() == null
-            ? BigDecimal.ZERO
-            : p.bills().stream()
-                .map(StartingPicture.Bill::expectedAmount)
-                .filter(java.util.Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    BigDecimal suggested = BudgetRule.total(spent, bills);
+    BigDecimal usual = p.usualSpend();
+    if (p.months() != null && !p.months().isEmpty()) {
+      List<BigDecimal> withSpend =
+          p.months().stream().map(StartingPicture.Month::spent).filter(v -> v != null && v.signum() > 0).toList();
+      usual = withSpend.isEmpty() ? BigDecimal.ZERO : whole(BudgetRule.median(withSpend));
+    }
     return new StartingPicture(
         p.trackingStartedOn(), p.periodFrom(), p.periodTo(), p.months(), usual, p.usualIncome(),
-        p.topCategories(), p.bills(), p.ownMoves(), p.messagesRead(), suggested, p.firstBudgetMonth(),
-        p.firstMonthReduced(), p.firstMonthAmount());
+        p.topCategories(), p.bills(), p.ownMoves(), p.messagesRead(), null, p.firstBudgetMonth(),
+        p.firstMonthReduced(), null);
   }
 
   private String write(StartingPicture picture) {
