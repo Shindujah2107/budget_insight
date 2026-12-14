@@ -92,14 +92,24 @@ class StartingPictureServiceTest {
   }
 
   @Test
-  @DisplayName("first month: from the 10th, the next month in full")
+  @DisplayName("first month (1.0.1): from the 10th too, that month reduced to the days left")
   void firstMonthFromTenth() {
-    List<StartingPictureRequest.Item> items = List.of(out("2026-09-10", "142300", "Keells"), out("2026-10-10", "142300", "Keells"));
-    StartingPicture p = StartingPictureService.compute(START, items, List.of(), CATS);
+    List<StartingPictureRequest.Item> items = List.of(out("2026-10-10", "142300", "Keells"), out("2026-11-10", "142300", "Keells"));
+    LocalDate start = LocalDate.of(2026, 12, 14);
+    StartingPicture p = StartingPictureService.compute(start, items, List.of(), CATS);
     assertEquals(new BigDecimal("140000"), p.suggestedBudget());
     assertEquals("2026-12", p.firstBudgetMonth());
-    assertFalse(p.firstMonthReduced());
-    assertEquals(p.suggestedBudget(), p.firstMonthAmount());
+    assertTrue(p.firstMonthReduced());
+    // 18 of 31 days left: 140,000 × 18 / 31 = 81,290.
+    assertEquals(new BigDecimal("81290"), p.firstMonthAmount());
+  }
+
+  @Test
+  @DisplayName("budget start: the tracking start in its own month, the 1st of a later month")
+  void budgetStart() {
+    LocalDate start = LocalDate.of(2026, 11, 28);
+    assertEquals(start, StartingPictureService.budgetStart(start, LocalDate.of(2026, 11, 30)));
+    assertEquals(LocalDate.of(2026, 12, 1), StartingPictureService.budgetStart(start, LocalDate.of(2026, 12, 3)));
   }
 
   @Test

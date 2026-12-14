@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * A customer's starting picture (V1.34.0), in whole rupees: the usual month from the three months
  * before tracking started, and what to set up from it. {@code firstBudgetMonth} and
- * {@code firstMonthAmount} apply the first-month rule: tracking started before the 10th → that
- * month, reduced to the days left; from the 10th on → the next month, in full.
+ * {@code firstMonthAmount} apply the first-month rule: the month tracking started, reduced to the
+ * days left, then the next month in full (1.0.1; before it, a start from the 10th on began next month).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record StartingPicture(

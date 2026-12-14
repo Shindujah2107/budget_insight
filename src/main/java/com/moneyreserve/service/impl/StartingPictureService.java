@@ -64,8 +64,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Suggested budget: {@link BudgetRule#total}, the one rule shared with the month plan: the
  *       median rounded to the nearest 5,000, never below the bills found; none with fewer than two
  *       months of spending.
- *   <li>First budget month: tracking started before the {@value #REDUCE_BEFORE_DAY}th → that month,
- *       reduced to the days left; otherwise the next month, in full.
+ *   <li>First budget month (1.0.1, tester feedback): always the month tracking started, reduced to
+ *       the days left (the start day included); the next month in full. Before this, a start from
+ *       the 10th on left that month without a budget and Home asked for one again.
  * </ul>
  */
 @Slf4j
@@ -75,7 +76,6 @@ public class StartingPictureService {
 
   static final int WINDOW_DAYS = 92;
   static final int MIN_MONTH_DAYS = 20;
-  static final int REDUCE_BEFORE_DAY = 10;
   static final int BUDGET_STEP = 5000;
   static final int TOP_CATEGORIES = 5;
   static final int MAX_BILLS = 8;
@@ -128,25 +128,26 @@ public class StartingPictureService {
   }
 
   /**
-   * Sets the first budget from the starting-picture screen with the first-month rule: before the
-   * 10th, the tracking month (reduced to the days left) and the next month in full; from the 10th,
-   * the next month in full.
+   * Sets the first budget from the starting-picture screen with the first-month rule: the tracking
+   * month reduced to the days left (the start day included), then the next month in full. A setup
+   * finished in a later month budgets that month in full instead of a month already over.
+   * The answer keeps its shape, so app builds that knew the old rule show the month it returns.
    */
   @Transactional
   public StartingPicture.FirstBudget applyBudget(Caller caller, StartingBudgetRequest request) {
-    LocalDate start = requireStart(caller.userId());
+    LocalDate start = budgetStart(requireStart(caller.userId()), LocalDate.now(properties.zoneId()));
     BigDecimal monthly = request.monthlyBudget().setScale(0, RoundingMode.HALF_UP);
     YearMonth startMonth = YearMonth.from(start);
-    if (start.getDayOfMonth() < REDUCE_BEFORE_DAY) {
-      BigDecimal reduced = reducedAmount(monthly, start);
-      budgets.upsert(caller, budget(startMonth, reduced, limits(request, start)));
-      budgets.upsert(caller, budget(startMonth.plusMonths(1), monthly, limits(request, null)));
-      log.info("Starting budget set userId={} from {} (reduced first month)", caller.userId(), startMonth);
-      return new StartingPicture.FirstBudget(startMonth.toString(), reduced, true);
-    }
+    BigDecimal reduced = reducedAmount(monthly, start);
+    budgets.upsert(caller, budget(startMonth, reduced, limits(request, start)));
     budgets.upsert(caller, budget(startMonth.plusMonths(1), monthly, limits(request, null)));
-    log.info("Starting budget set userId={} from {}", caller.userId(), startMonth.plusMonths(1));
-    return new StartingPicture.FirstBudget(startMonth.plusMonths(1).toString(), monthly, false);
+    log.info("Starting budget set userId={} from {} (reduced first month)", caller.userId(), startMonth);
+    return new StartingPicture.FirstBudget(startMonth.toString(), reduced, true);
+  }
+
+  /** The day the first budget counts from: the tracking start, or the 1st of a later month. */
+  static LocalDate budgetStart(LocalDate trackingStartedOn, LocalDate today) {
+    return YearMonth.from(today).isAfter(YearMonth.from(trackingStartedOn)) ? today.withDayOfMonth(1) : trackingStartedOn;
   }
 
   // ---------------------------------------------------------------------------------
@@ -248,9 +249,8 @@ public class StartingPictureService {
     BigDecimal billsTotal = bills.stream().map(StartingPicture.Bill::expectedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     BigDecimal suggested = BudgetRule.total(spent.values(), billsTotal);
     YearMonth startMonth = YearMonth.from(start);
-    boolean reduced = start.getDayOfMonth() < REDUCE_BEFORE_DAY;
-    String firstMonth = (reduced ? startMonth : startMonth.plusMonths(1)).toString();
-    BigDecimal firstAmount = suggested == null ? null : reduced ? reducedAmount(suggested, start) : suggested;
+    String firstMonth = startMonth.toString();
+    BigDecimal firstAmount = suggested == null ? null : reducedAmount(suggested, start);
 
     List<StartingPicture.Month> months = new ArrayList<>();
     for (YearMonth m : counted) {
@@ -260,7 +260,7 @@ public class StartingPictureService {
     }
     return new StartingPicture(
         start, from, to, months, usualSpend, usualIncome, top, bills, moves, raw == null ? 0 : raw.size(),
-        suggested, firstMonth, reduced, firstAmount);
+        suggested, firstMonth, true, firstAmount);
   }
 
   /** Calendar months with at least MIN_MONTH_DAYS days inside [from, to], oldest first. */

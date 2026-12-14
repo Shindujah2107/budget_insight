@@ -181,27 +181,34 @@ class TrackingStartIT {
   }
 
   @Test
-  @DisplayName("first budget: started from the 10th → next month in full; before the 10th → this month reduced, next in full")
+  @DisplayName("first budget (1.0.1): this month reduced to the days left, next month in full, also when started from the 10th")
   void firstBudget() throws Exception {
-    UUID late = UUID.randomUUID();
-    grant(late);
-    LocalDate lateStart = today.withDayOfMonth(Math.min(20, today.lengthOfMonth()));
-    users.findById(late).ifPresent(u -> { u.setTrackingStartedOn(lateStart); users.save(u); });
-    JsonNode a = data(call(late, HttpMethod.POST, "/starting-picture/budget", "{\"monthlyBudget\":140000}"));
-    assertEquals(lateStart.plusMonths(1).toString().substring(0, 7), a.path("month").asText());
-    assertEquals(140000, a.path("amount").asLong());
-    assertTrue(budgets.findByUserIdAndPeriodStart(late, lateStart.plusMonths(1).withDayOfMonth(1)).isPresent());
-    assertTrue(budgets.findByUserIdAndPeriodStart(late, lateStart.withDayOfMonth(1)).isEmpty());
+    for (int day : new int[] {4, 20}) {
+      UUID user = UUID.randomUUID();
+      grant(user);
+      LocalDate start = today.withDayOfMonth(Math.min(day, today.lengthOfMonth()));
+      users.findById(user).ifPresent(u -> { u.setTrackingStartedOn(start); users.save(u); });
+      JsonNode r = data(call(user, HttpMethod.POST, "/starting-picture/budget", "{\"monthlyBudget\":140000}"));
+      long expected = Math.round(140000.0 * (start.lengthOfMonth() - start.getDayOfMonth() + 1) / start.lengthOfMonth());
+      assertEquals(start.toString().substring(0, 7), r.path("month").asText(), "day " + day);
+      assertEquals(expected, r.path("amount").asLong(), "day " + day);
+      assertTrue(r.path("reduced").asBoolean(), "day " + day);
+      assertEquals(0, budgets.findByUserIdAndPeriodStart(user, start.withDayOfMonth(1)).orElseThrow().getOverallLimit().compareTo(java.math.BigDecimal.valueOf(expected)));
+      assertEquals(0, budgets.findByUserIdAndPeriodStart(user, start.plusMonths(1).withDayOfMonth(1)).orElseThrow().getOverallLimit().compareTo(java.math.BigDecimal.valueOf(140000)));
+    }
+  }
 
-    UUID early = UUID.randomUUID();
-    grant(early);
-    LocalDate earlyStart = today.withDayOfMonth(4);
-    users.findById(early).ifPresent(u -> { u.setTrackingStartedOn(earlyStart); users.save(u); });
-    JsonNode b = data(call(early, HttpMethod.POST, "/starting-picture/budget", "{\"monthlyBudget\":140000}"));
-    long expected = Math.round(140000.0 * (earlyStart.lengthOfMonth() - 3) / earlyStart.lengthOfMonth());
-    assertEquals(expected, b.path("amount").asLong());
-    assertEquals(0, budgets.findByUserIdAndPeriodStart(early, earlyStart.withDayOfMonth(1)).orElseThrow().getOverallLimit().compareTo(java.math.BigDecimal.valueOf(expected)));
-    assertEquals(0, budgets.findByUserIdAndPeriodStart(early, earlyStart.plusMonths(1).withDayOfMonth(1)).orElseThrow().getOverallLimit().compareTo(java.math.BigDecimal.valueOf(140000)));
+  @Test
+  @DisplayName("first budget: a setup finished after the tracking month budgets the current month in full")
+  void firstBudgetLaterMonth() throws Exception {
+    UUID user = UUID.randomUUID();
+    grant(user);
+    LocalDate start = today.minusMonths(1).withDayOfMonth(25);
+    users.findById(user).ifPresent(u -> { u.setTrackingStartedOn(start); users.save(u); });
+    JsonNode r = data(call(user, HttpMethod.POST, "/starting-picture/budget", "{\"monthlyBudget\":140000}"));
+    assertEquals(today.toString().substring(0, 7), r.path("month").asText());
+    assertEquals(140000, r.path("amount").asLong());
+    assertTrue(budgets.findByUserIdAndPeriodStart(user, start.withDayOfMonth(1)).isEmpty(), "no budget for a month already over");
   }
 
   private static String item(LocalDate date, String amount, String direction, String merchant) {
