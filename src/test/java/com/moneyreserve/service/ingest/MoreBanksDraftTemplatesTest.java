@@ -206,6 +206,35 @@ class MoreBanksDraftTemplatesTest {
     }
   }
 
+  @Test
+  @DisplayName("V1.38.1 switches on People's Bank only: its four drafts as they are, and the PeoplesBank sender")
+  void peoplesBankSwitchOn() throws IOException {
+    String on = resource("/db/migration/common/V1.38.1__peoples_bank_on.sql");
+    Pattern live =
+        Pattern.compile(
+            "\\('([0-9a-f-]{36})'::uuid, '([^']+)', '([^']+)',\\s*\\$re\\$(.*?)\\$re\\$,"
+                + "\\s*\\$fm\\$(.*?)\\$fm\\$::jsonb,\\s*1, true\\)",
+            Pattern.DOTALL);
+    Map<String, Template> drafts = new LinkedHashMap<>();
+    for (Template d : drafts(resource(MIGRATION))) drafts.put(d.id(), d);
+    Matcher m = live.matcher(on);
+    Set<String> types = new HashSet<>();
+    while (m.find()) {
+      Template d = drafts.get(m.group(1));
+      assertNotNull(d, "not a V1.38.0 draft: " + m.group(1));
+      assertEquals("7135", m.group(2));
+      assertEquals(d.type(), m.group(3));
+      assertEquals(d.pattern().pattern(), m.group(4), "pattern changed: " + d.type());
+      assertEquals(d.map(), JSON.readTree(m.group(5)), "field map changed: " + d.type());
+      assertEquals("PUBLIC_REDACTED_REAL_SMS", d.map().path("evidence").path("status").asText());
+      types.add(m.group(3));
+    }
+    assertEquals(Set.of("POS_TXN", "ATM_RECEIPT", "CRM_DEPOSIT", "ACCOUNT_TXN"), types);
+    assertTrue(on.contains("WHERE bank_code = '7135' AND sender_id = 'PeoplesBank' AND NOT is_active;"));
+    assertFalse(on.contains("sender_id = 'PeoplesCard'"), "People's credit cards stay off");
+    assertTrue(on.contains("INSERT INTO budget_insights.bi_reference_release"), "phones must see a new version");
+  }
+
   // ---------------------------------------------------------------------------------------------
 
   /** As the phone reads a template (parser.ts readTemplate): the fields it sends. */
