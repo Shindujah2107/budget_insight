@@ -78,7 +78,8 @@ public class StartingPictureService {
   static final int WINDOW_DAYS = 92;
   static final int MIN_MONTH_DAYS = 20;
   static final int BUDGET_STEP = 5000;
-  static final int TOP_CATEGORIES = 5;
+  /** "Where it usually goes": the top real spending categories (1.0.1: three, was five). */
+  static final int TOP_CATEGORIES = 3;
   static final int MAX_BILLS = 8;
   private static final String TRANSFERS = "TRANSFERS";
 
@@ -227,12 +228,8 @@ public class StartingPictureService {
     BigDecimal usualSpend = withSpend.isEmpty() ? BigDecimal.ZERO : whole(BudgetRule.median(withSpend));
     BigDecimal usualIncome = average(income.values(), monthCount);
 
-    List<StartingPicture.Category> top =
-        byCategory.entrySet().stream()
-            .sorted(Map.Entry.<String, BigDecimal>comparingByValue().reversed())
-            .limit(TOP_CATEGORIES)
-            .map(e -> new StartingPicture.Category(e.getKey(), names.getOrDefault(e.getKey(), e.getKey()), whole(e.getValue().divide(BigDecimal.valueOf(monthCount), 2, RoundingMode.HALF_UP))))
-            .toList();
+    List<StartingPicture.Category> top = whereItGoes(byCategory, names, monthCount);
+    BigDecimal unsorted = unsortedMonthly(byCategory, monthCount);
 
     List<StartingPicture.Bill> bills = new ArrayList<>();
     for (BillDetector.Found f : new BillDetector().detect(payments, knownBillers, start)) {
@@ -258,7 +255,33 @@ public class StartingPictureService {
     }
     return new StartingPicture(
         start, from, to, months, usualSpend, usualIncome, top, bills, moves, raw == null ? 0 : raw.size(),
-        null, firstMonth, true, null);
+        null, firstMonth, true, null, unsorted);
+  }
+
+  /**
+   * "Where it usually goes" (1.0.1): the top real spending categories, averaged a month. Transfers
+   * (money sent to people or own accounts) and what couldn't be sorted are not categories of
+   * spending, so they are left out; the unsorted part is shown on its own line.
+   */
+  static List<StartingPicture.Category> whereItGoes(
+      Map<String, BigDecimal> byCategory, Map<String, String> names, int monthCount) {
+    return byCategory.entrySet().stream()
+        .filter(e -> !TRANSFERS.equals(e.getKey()) && !BiCategory.OTHER_CODE.equals(e.getKey()))
+        .filter(e -> e.getValue() != null && e.getValue().signum() > 0)
+        .sorted(Map.Entry.<String, BigDecimal>comparingByValue().reversed())
+        .limit(TOP_CATEGORIES)
+        .map(e -> new StartingPicture.Category(e.getKey(), names.getOrDefault(e.getKey(), e.getKey()), perMonth(e.getValue(), monthCount)))
+        .toList();
+  }
+
+  /** The average a month that couldn't be sorted into a category; null when none. */
+  static BigDecimal unsortedMonthly(Map<String, BigDecimal> byCategory, int monthCount) {
+    BigDecimal other = byCategory.get(BiCategory.OTHER_CODE);
+    return other == null || other.signum() <= 0 ? null : perMonth(other, monthCount);
+  }
+
+  private static BigDecimal perMonth(BigDecimal total, int monthCount) {
+    return whole(total.divide(BigDecimal.valueOf(Math.max(1, monthCount)), 2, RoundingMode.HALF_UP));
   }
 
   /** Calendar months with at least MIN_MONTH_DAYS days inside [from, to], oldest first. */
@@ -384,10 +407,33 @@ public class StartingPictureService {
           p.months().stream().map(StartingPicture.Month::spent).filter(v -> v != null && v.signum() > 0).toList();
       usual = withSpend.isEmpty() ? BigDecimal.ZERO : whole(BudgetRule.median(withSpend));
     }
+    // "Where it usually goes" with today's rule, from the per-month categories when stored (V1.35.0+);
+    // older pictures only have their top list, which is filtered the same way.
+    List<StartingPicture.Category> top = p.topCategories();
+    BigDecimal unsorted = p.unsortedMonthly();
+    Map<String, String> names = new HashMap<>();
+    if (p.topCategories() != null) p.topCategories().forEach(c -> names.putIfAbsent(c.code(), c.name()));
+    Map<String, BigDecimal> totals = new HashMap<>();
+    int counted = 0;
+    if (p.months() != null)
+      for (StartingPicture.Month m : p.months()) {
+        if (m.categories() == null) continue;
+        counted++;
+        m.categories().forEach((k, v) -> { if (v != null) totals.merge(k, v, BigDecimal::add); });
+      }
+    if (counted > 0 && counted == p.months().size()) {
+      top = whereItGoes(totals, names, counted);
+      unsorted = unsortedMonthly(totals, counted);
+    } else if (top != null) {
+      Map<String, BigDecimal> fromTop = new HashMap<>();
+      top.forEach(c -> fromTop.put(c.code(), c.monthly()));
+      top = whereItGoes(fromTop, names, 1);
+      if (unsorted == null) unsorted = unsortedMonthly(fromTop, 1);
+    }
     return new StartingPicture(
         p.trackingStartedOn(), p.periodFrom(), p.periodTo(), p.months(), usual, p.usualIncome(),
-        p.topCategories(), p.bills(), p.ownMoves(), p.messagesRead(), null, p.firstBudgetMonth(),
-        p.firstMonthReduced(), null);
+        top, p.bills(), p.ownMoves(), p.messagesRead(), null, p.firstBudgetMonth(),
+        p.firstMonthReduced(), null, unsorted);
   }
 
   private String write(StartingPicture picture) {

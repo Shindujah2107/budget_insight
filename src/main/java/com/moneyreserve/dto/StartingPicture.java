@@ -28,7 +28,22 @@ public record StartingPicture(
     BigDecimal suggestedBudget,
     String firstBudgetMonth,
     boolean firstMonthReduced,
-    BigDecimal firstMonthAmount) {
+    BigDecimal firstMonthAmount,
+    BigDecimal unsortedMonthly) {
+
+  /**
+   * Without {@code unsortedMonthly}: pictures stored before 1.0.1 and callers that don't need it.
+   * {@code unsortedMonthly} is the average a month the categoriser couldn't place (shown as "not
+   * sorted yet" under "Where it usually goes"); null when there is none.
+   */
+  public StartingPicture(
+      LocalDate trackingStartedOn, LocalDate periodFrom, LocalDate periodTo, List<Month> months,
+      BigDecimal usualSpend, BigDecimal usualIncome, List<Category> topCategories, List<Bill> bills,
+      int ownMoves, int messagesRead, BigDecimal suggestedBudget, String firstBudgetMonth,
+      boolean firstMonthReduced, BigDecimal firstMonthAmount) {
+    this(trackingStartedOn, periodFrom, periodTo, months, usualSpend, usualIncome, topCategories, bills,
+        ownMoves, messagesRead, suggestedBudget, firstBudgetMonth, firstMonthReduced, firstMonthAmount, null);
+  }
 
   /** The first budget set from the starting picture: its month and amount, reduced or not. */
   public record FirstBudget(String month, BigDecimal amount, boolean reduced) {}

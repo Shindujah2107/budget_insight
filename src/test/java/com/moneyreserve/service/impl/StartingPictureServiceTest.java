@@ -152,4 +152,47 @@ class StartingPictureServiceTest {
     assertNull(read.suggestedBudget(), "no suggestion from the setup scan, also for pictures stored with one");
     assertNull(read.firstMonthAmount());
   }
+
+  @Test
+  @DisplayName("Where it usually goes: top 3 real categories; transfers left out, unsorted on its own line")
+  void whereItGoesLeavesOutTransfersAndUnsorted() {
+    java.util.Map<String, BigDecimal> totals = new java.util.HashMap<>();
+    totals.put("TRANSFERS", new BigDecimal("115809"));
+    totals.put("OTHER", new BigDecimal("89598"));
+    totals.put("GROCERIES", new BigDecimal("30000"));
+    totals.put("DINING_OUT", new BigDecimal("9000"));
+    totals.put("TRANSPORT", new BigDecimal("12000"));
+    totals.put("UTILITIES", new BigDecimal("6000"));
+    List<StartingPicture.Category> top =
+        StartingPictureService.whereItGoes(totals, java.util.Map.of("GROCERIES", "Groceries"), 3);
+    assertEquals(List.of("GROCERIES", "TRANSPORT", "DINING_OUT"), top.stream().map(StartingPicture.Category::code).toList());
+    assertEquals(new BigDecimal("10000"), top.get(0).monthly(), "a month's average");
+    assertEquals("TRANSPORT", top.get(1).name(), "code when the name isn't known; the app names it");
+    assertEquals(new BigDecimal("29866"), StartingPictureService.unsortedMonthly(totals, 3));
+    assertNull(StartingPictureService.unsortedMonthly(java.util.Map.of("GROCERIES", BigDecimal.TEN), 3));
+  }
+
+  @Test
+  @DisplayName("Stored pictures get today's Where it usually goes, from their per-month categories")
+  void storedPictureGetsTodaysWhereItGoes() {
+    List<StartingPicture.Month> months =
+        List.of(
+            new StartingPicture.Month("2026-09", new BigDecimal("134548"), BigDecimal.ZERO,
+                java.util.Map.of("TRANSFERS", new BigDecimal("100000"), "OTHER", new BigDecimal("30000"), "GROCERIES", new BigDecimal("4548"))),
+            new StartingPicture.Month("2026-10", new BigDecimal("25578"), BigDecimal.ZERO,
+                java.util.Map.of("OTHER", new BigDecimal("20000"), "GROCERIES", new BigDecimal("5578"))),
+            new StartingPicture.Month("2026-11", new BigDecimal("45282"), BigDecimal.ZERO,
+                java.util.Map.of("TRANSFERS", new BigDecimal("15809"), "OTHER", new BigDecimal("39598"), "DINING_OUT", new BigDecimal("2875"))));
+    StartingPicture stored =
+        new StartingPicture(
+            LocalDate.of(2026, 12, 1), LocalDate.of(2026, 8, 31), LocalDate.of(2026, 11, 30), months,
+            new BigDecimal("45282"), BigDecimal.ZERO,
+            List.of(new StartingPicture.Category("TRANSFERS", "Transfers", new BigDecimal("38603")),
+                new StartingPicture.Category("OTHER", "Other", new BigDecimal("29866"))),
+            List.of(), 0, 10, null, "2026-12", true, null);
+    StartingPicture read = StartingPictureService.withCurrentRule(stored);
+    assertEquals(List.of("GROCERIES", "DINING_OUT"), read.topCategories().stream().map(StartingPicture.Category::code).toList());
+    assertEquals(new BigDecimal("3375"), read.topCategories().get(0).monthly());
+    assertEquals(new BigDecimal("29866"), read.unsortedMonthly());
+  }
 }
