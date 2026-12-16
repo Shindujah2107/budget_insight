@@ -1,0 +1,522 @@
+{
+ "_comment": "Samples for the V1.38.0 drafts. evidence=real: redacted real SMS from leadsgen-tech/salli (Apache-2.0) samples/redacted/peoplesbank.txt. evidence=reconstructed: salli's reconstructed fixtures, NOT real SMS. Names and phone numbers are placeholders.",
+ "samples": [
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 500.25 (LPAY Tfr @08:58 22/04/2026).[Av_Bal: Rs. 1,046.27 at the time of SMS generated]",
+   "expected": {
+    "amount": "500.25",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "LPAY Tfr",
+    "txnDate": "2026-04-22",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001******68 has been debited by Rs. 100.00 (LPAY Tfr @10:00 01/01/2025).[Av_Bal: Rs. 5,000.00 at the time of SMS generated]",
+   "expected": {
+    "amount": "100.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "LPAY Tfr",
+    "txnDate": "2025-01-01",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been credited by Rs. 700.50 (LPAY Tfr @13:18 05/04/2026).[Av_Bal: Rs. 9,486.15 at the time of SMS generated]",
+   "expected": {
+    "amount": "700.50",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "LPAY Tfr",
+    "txnDate": "2026-04-05",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "POS_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 190.00 (POS @20:30 13/04/2026 at Dissanayaka Super Center).[Av_Bal: Rs. 5,852.68 as of SMS]",
+   "expected": {
+    "amount": "190.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "Dissanayaka Super Center",
+    "txnDate": "2026-04-13",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ATM_RECEIPT",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 6,005.00 (ATM @13:34 07/04/2026 at Pothuhera).[Av_Bal: Rs. 5,428.68 as of SMS]",
+   "expected": {
+    "amount": "6005.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "Pothuhera",
+    "txnDate": "2026-04-07",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ATM_RECEIPT",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C (280-2001******68) has been debited by Rs. 23005.00 (ATM @11:25 12/01/2026 at Pothuhera).[Av_Bal: Rs. 1889.96 as of SMS]",
+   "expected": {
+    "amount": "23005.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "Pothuhera",
+    "txnDate": "2026-01-12",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "CRM_DEPOSIT",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited by Rs. 5,000.00 (CDM @13:01 12/04/2026 at Gampola).[Av_Bal: Rs. 6,042.68 as of SMS]",
+   "expected": {
+    "amount": "5000.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "Gampola",
+    "txnDate": "2026-04-12",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "CRM_DEPOSIT",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited by Rs. 10,000.00 (CDM @22:14 13/04/2026 at Mawanella).",
+   "expected": {
+    "amount": "10000.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "Mawanella",
+    "txnDate": "2026-04-13",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "CRM_DEPOSIT",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited by Rs. 12,087.03(Cash payment @21:23 05/04/2026).[Av_Bal: Rs. 21,494.68 at SMS generated]",
+   "expected": {
+    "amount": "12087.03",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "Cash payment",
+    "txnDate": "2026-04-05",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "CRM_DEPOSIT",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited by Rs. 45000.00(Cash Depo. @11:55 07/09/2026).[Av_Bal: Rs. 46234.10 as of SMS]",
+   "expected": {
+    "amount": "45000.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "Cash Depo.",
+    "txnDate": "2026-09-07",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been credited by Rs. 500.00 (PeoPAY Tfr @08:55 02/04/2026).[Av_Bal: Rs. 636.15 at the time of SMS generated]",
+   "expected": {
+    "amount": "500.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "PeoPAY Tfr",
+    "txnDate": "2026-04-02",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 6525.00 (LPAY Tfr @00:21 28/04/2026). Thank You- Inquiries Dial: 1961",
+   "expected": {
+    "amount": "6525.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "LPAY Tfr",
+    "txnDate": "2026-04-28",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited by Rs. 98765.43(eRem Payment @14:03 03/09/2026).[Av_Bal: Rs. 123456.78 as of SMS]",
+   "expected": {
+    "amount": "98765.43",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "eRem Payment",
+    "txnDate": "2026-09-03",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "PeoplesBank",
+   "evidence": "real",
+   "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited (Reversal) by Rs. 0.99 (Just Pay Transaction @23:00 11/08/2026).Thank You.",
+   "expected": {
+    "amount": "0.99",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "Just Pay Transaction",
+    "txnDate": "2026-08-11",
+    "maskedTail": null
+   }
+  },
+  {
+   "bankCode": "7135",
+   "messageType": "CREDIT_CARD_PURCHASE",
+   "sender": "PeoplesCard",
+   "evidence": "reconstructed",
+   "sms": "Peoples Card X-X-X-1234 trxn LKR 3,450.00 @ KEELLS SUPER. [Av.Bal: LKR 120,550.00]",
+   "expected": {
+    "amount": "3450.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER",
+    "txnDate": "2026-09-21",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7278",
+   "messageType": "CREDIT_CARD_PURCHASE",
+   "sender": "SAMPCCTXN",
+   "evidence": "reconstructed",
+   "sms": "Cr Crd no..**4821 Auth Pmt LKR 4,321.00 at KEELLS SUPER KANDY Avl Bal LKR 95,679.00",
+   "expected": {
+    "amount": "4321.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER KANDY",
+    "txnDate": "2026-09-21",
+    "maskedTail": "4821"
+   }
+  },
+  {
+   "bankCode": "7278",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "SAMPATHTXN",
+   "evidence": "reconstructed",
+   "sms": "LKR 2,500.00 debited from AC **1234 at KEELLS SUPER 123456 on 14/09/2026 18:42:10 Avl Bal LKR 45,300.00",
+   "expected": {
+    "amount": "2500.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER",
+    "txnDate": "2026-09-14",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7278",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "SAMPATHTXN",
+   "evidence": "reconstructed",
+   "sms": "LKR 5,000.00 debited from AC **1234 for [NAME] -123456 on 14/09/2026 10:15:00",
+   "expected": {
+    "amount": "5000.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "[NAME]",
+    "txnDate": "2026-09-14",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7278",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "SAMPATHTXN",
+   "evidence": "reconstructed",
+   "sms": "LKR 25,000.00 credited to AC **1234 for SALARY AUG -778899 on 25/08/2026 09:00:00 Avl Bal LKR 70,300.00",
+   "expected": {
+    "amount": "25000.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "SALARY AUG",
+    "txnDate": "2026-08-25",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7278",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "SAMPATHTXN",
+   "evidence": "reconstructed",
+   "sms": "LKR 25,000.00 credited to AC **1234 for MEDICAL TREATMENT REFUND -778899 on 25/08/2026 09:00:00",
+   "expected": {
+    "amount": "25000.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "MEDICAL TREATMENT REFUND",
+    "txnDate": "2026-08-25",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7278",
+   "messageType": "ATM_RECEIPT",
+   "sender": "SAMPATHTXN",
+   "evidence": "reconstructed",
+   "sms": "LKR 10,000.00 debited from AC **1234 via ATM at SAMPATH KANDY 123456 on 14/09/2026 08:00:00 Avl Bal LKR 35,300.00",
+   "expected": {
+    "amount": "10000.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "SAMPATH KANDY",
+    "txnDate": "2026-09-14",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7214",
+   "messageType": "CARD_PURCHASE",
+   "sender": "NDB CARD",
+   "evidence": "reconstructed",
+   "sms": "Card 4512****7788 Debited LKR 3,450.00 KEELLS SUPER  123456 2026-09-14 18:42:10 Avl Bal 120,550.00",
+   "expected": {
+    "amount": "3450.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER",
+    "txnDate": "2026-09-14",
+    "maskedTail": "7788"
+   }
+  },
+  {
+   "bankCode": "7162",
+   "messageType": "CARD_PURCHASE",
+   "sender": "NationsSMS",
+   "evidence": "reconstructed",
+   "sms": "Transaction approved on your Card 4512****7788 for LKR 3,450.00 at KEELLS SUPER Available Bal: LKR 120,550.00",
+   "expected": {
+    "amount": "3450.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER",
+    "txnDate": "2026-09-21",
+    "maskedTail": "7788"
+   }
+  },
+  {
+   "bankCode": "7162",
+   "messageType": "CEFTS_OUTWARD",
+   "sender": "NationsSMS",
+   "evidence": "reconstructed",
+   "sms": "Other Bank Transfer (CEFTS) was performed from account ...1234 for LKR 5,000.00 to [NAME]",
+   "expected": {
+    "amount": "5000.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "[NAME]",
+    "txnDate": "2026-09-21",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7454",
+   "messageType": "CARD_ALERT",
+   "sender": "DFCC Info",
+   "evidence": "reconstructed",
+   "sms": "DEBITED LKR 3,450.00 ON (14/Sep/2026 18:42) CARD: KEELLS SUPER CARD**4521 AVBAL LKR 120,550.00",
+   "expected": {
+    "amount": "3450.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER",
+    "txnDate": "2026-09-14",
+    "maskedTail": "4521"
+   }
+  },
+  {
+   "bankCode": "7454",
+   "messageType": "CARD_ALERT",
+   "sender": "DFCC Info",
+   "evidence": "reconstructed",
+   "sms": "CREDITED LKR 1,200.00 ON (15/Sep/2026 09:10) CARD: REFUND KEELLS CARD**4521 AVBAL LKR 121,750.00",
+   "expected": {
+    "amount": "1200.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "REFUND KEELLS",
+    "txnDate": "2026-09-15",
+    "maskedTail": "4521"
+   }
+  },
+  {
+   "bankCode": "7454",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "DFCC Alerts",
+   "evidence": "reconstructed",
+   "sms": "Your A/C No: ****1234 has been debited with LKR3,450.00 on 14 Sep 2026 ref: POS KEELLS SUPER. Available bal is LKR12,345.00",
+   "expected": {
+    "amount": "3450.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "POS KEELLS SUPER",
+    "txnDate": "2026-09-14",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7454",
+   "messageType": "ACCOUNT_TXN",
+   "sender": "DFCC Alerts",
+   "evidence": "reconstructed",
+   "sms": "Your A/C No: ****1234 has been credited with LKR25,000.00 on 25 Aug 2026 ref: SALARY AUG. Available bal is LKR37,345.00",
+   "expected": {
+    "amount": "25000.00",
+    "currency": "LKR",
+    "direction": "CREDIT",
+    "merchant": "SALARY AUG",
+    "txnDate": "2026-08-25",
+    "maskedTail": "1234"
+   }
+  },
+  {
+   "bankCode": "7311",
+   "messageType": "CREDIT_CARD_PURCHASE",
+   "sender": "PanAsiaBank",
+   "evidence": "reconstructed",
+   "sms": "Cr Crd no..**4521 Auth Pmt LKR 3,450.00 at KEELLS SUPER on SEP-14 Avl Bal LKR 120,550.00",
+   "expected": {
+    "amount": "3450.00",
+    "currency": "LKR",
+    "direction": "DEBIT",
+    "merchant": "KEELLS SUPER",
+    "txnDate": "2026-09-21",
+    "maskedTail": "4521"
+   }
+  }
+ ],
+ "mustNotMatch": [
+  {
+   "sender": "PeoplesBank",
+   "why": "People's Pay login alert",
+   "sms": "Dear MR [NAME], You have logged in to People's Pay App on 2026-04-22 08:57:43. Not you? Call us on 1961."
+  },
+  {
+   "sender": "PeoplesBank",
+   "why": "People's Pay failed login",
+   "sms": "Dear MR [NAME], Your attempt to log in to People's Pay App failed. For inquiries, Call us on 1961."
+  },
+  {
+   "sender": "PeoplesBank",
+   "why": "People's OTP",
+   "sms": "Please don't share this with anyone. use 508926 as OTP. [for People's Pay transaction] Didn't request? Call 1961."
+  },
+  {
+   "sender": "PeoplesBank",
+   "why": "device change",
+   "sms": "Hi [NAME] You have successfully changed your mobile device on date 2026-08-13 21:56:09. Call 1961."
+  },
+  {
+   "sender": "PeoplesBank",
+   "why": "tax notice",
+   "sms": "Important:  2025/26 Non-Taxable Self-Declaration expired on 31.03.2026. Submit NEW DECLARATION to continue tax exemption & avoid AIT deductions in future."
+  },
+  {
+   "sender": "PeoplesBank",
+   "why": "mobile payment confirmation (would double count the account debit)",
+   "sms": "Mobile Payment Successful, LKR 100.00 to Mobitel Ref No [PHONE] on 2026-04-15 21:53:17. Call 1961"
+  },
+  {
+   "sender": "PeoplesBank",
+   "why": "fund transfer confirmation (would double count the account debit)",
+   "sms": "Fund transfer  Successful. LKR 50,000.00 to LOLC Finance PLC Account ****7495 on 2026-04-22 08:58:39. Call 1961"
+  },
+  {
+   "sender": "PeoplesCard",
+   "why": "card renewal promo",
+   "sms": "Dear Customer, your card is due for renewal. Visit your branch."
+  },
+  {
+   "sender": "SAMPATHTXN",
+   "why": "maintenance notice",
+   "sms": "Dear Customer, Sampath Vishwa will be under maintenance tonight from 11 PM to 2 AM."
+  },
+  {
+   "sender": "NDB ALERTS",
+   "why": "NDB statement notice",
+   "sms": "Your NDB credit card ending ****7788 outstanding as at 05-Sep-26 is Rs. 45,000.00, min payment of Rs. 2,250.00 is due by 25-Sep-26."
+  },
+  {
+   "sender": "NDB CARD",
+   "why": "NDB promo",
+   "sms": "Dear Customer, enjoy 20% off at selected restaurants with your NDB card this weekend."
+  },
+  {
+   "sender": "NationsSMS",
+   "why": "NTB declined",
+   "sms": "Transaction on your Card 4512****7788 for LKR 3,450.00 at KEELLS SUPER was declined. Please contact us."
+  },
+  {
+   "sender": "NationsSMS",
+   "why": "NTB greeting",
+   "sms": "Dear Customer, Nations Trust Bank wishes you a happy new year!"
+  },
+  {
+   "sender": "DFCC Alerts",
+   "why": "DFCC e-statement",
+   "sms": "Dear Customer, your DFCC e-statement for August is ready on DFCC Virtual Wallet."
+  },
+  {
+   "sender": "PanAsiaBank",
+   "why": "Pan Asia statement",
+   "sms": "Dear Customer, your card statement is now available on our mobile app."
+  },
+  {
+   "sender": "SAMPCCTXN",
+   "why": "generic OTP",
+   "sms": "Your OTP for the transaction of LKR 4,321.00 at KEELLS SUPER is 123456. Do not share it."
+  }
+ ]
+}

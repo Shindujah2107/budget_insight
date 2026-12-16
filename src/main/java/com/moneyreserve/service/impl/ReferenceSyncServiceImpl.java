@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -74,9 +75,10 @@ public class ReferenceSyncServiceImpl implements ReferenceSyncService {
     consent.requireActiveConsent(caller.userId());
 
     int serverVersion = templates.findCurrentTemplateVersion();
+    List<BiBank> bankRows = banks.findAll();
     Map<String, String> bankNames =
-        banks.findAll().stream().collect(Collectors.toMap(BiBank::getBankCode, BiBank::getBankName));
-    List<SenderAllowlistDto> allowlist =
+        bankRows.stream().collect(Collectors.toMap(BiBank::getBankCode, BiBank::getBankName));
+    List<SenderAllowlistDto> readable =
         senders.findAllByIsActiveTrue().stream()
             .sorted(
                 Comparator.comparing(BiSmsSenderAllowlist::getBankCode)
@@ -89,6 +91,23 @@ public class ReferenceSyncServiceImpl implements ReferenceSyncService {
                         .senderId(sender.getSenderId())
                         .countryCode(sender.getCountryCode())
                         .build())
+            .toList();
+    // Every active bank is offered in the setup picker (1.0.1), also one whose SMS can't be read
+    // yet: it comes with no sender id, so the phone reads nothing for it. Once an admin turns on
+    // its sender and templates, phones that chose it start reading (and re-read three months).
+    Set<String> withSender =
+        readable.stream().map(SenderAllowlistDto::getBankCode).collect(Collectors.toSet());
+    List<SenderAllowlistDto> listedOnly =
+        bankRows.stream()
+            .filter(b -> Boolean.TRUE.equals(b.getIsActive()) && !Boolean.TRUE.equals(b.getIsPending()))
+            .filter(b -> !withSender.contains(b.getBankCode()))
+            .map(b -> SenderAllowlistDto.builder().bankCode(b.getBankCode()).bankName(b.getBankName()).build())
+            .toList();
+    List<SenderAllowlistDto> allowlist =
+        java.util.stream.Stream.concat(readable.stream(), listedOnly.stream())
+            .sorted(
+                Comparator.comparing(SenderAllowlistDto::getBankCode)
+                    .thenComparing(d -> d.getSenderId() == null ? "" : d.getSenderId()))
             .toList();
 
     List<ParserTemplateDto> parsers =
@@ -111,14 +130,14 @@ public class ReferenceSyncServiceImpl implements ReferenceSyncService {
 
     OffsetDateTime previous = recordSync(caller.userId(), deviceId, serverVersion);
 
-    if (allowlist.isEmpty() || parsers.isEmpty()) {
+    if (readable.isEmpty() || parsers.isEmpty()) {
       // Expected until dependency D-1 lands. Logged at ERROR rather than INFO because a device that
       // syncs and receives nothing will read no messages at all, and "capture silently does
       // nothing" is a state somebody should be able to find in a log without being told to look.
       log.error(
           "Insights reference sync served an incomplete set: senders={} templates={}."
               + " The allowlist and parser templates are unseeded pending the labelled sample set.",
-          allowlist.size(),
+          readable.size(),
           parsers.size());
     }
 
@@ -128,9 +147,9 @@ public class ReferenceSyncServiceImpl implements ReferenceSyncService {
         fingerprint(deviceId),
         templateVersion,
         serverVersion,
-        allowlist.size(),
+        readable.size(),
         parsers.size(),
-        allowlist.stream().map(s -> s.getBankCode() + ":" + s.getSenderId()).toList());
+        readable.stream().map(s -> s.getBankCode() + ":" + s.getSenderId()).toList());
 
     return ReferenceSyncResponse.builder()
         .vocabulary(vocabularyFor(vocabularyVersion))
