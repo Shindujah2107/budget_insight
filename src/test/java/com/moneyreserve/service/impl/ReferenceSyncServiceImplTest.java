@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.moneyreserve.config.Caller;
+import com.moneyreserve.domain.BiBank;
 import com.moneyreserve.domain.BiBankParserTemplate;
 import com.moneyreserve.domain.BiDeviceSyncState;
 import com.moneyreserve.domain.BiSmsSenderAllowlist;
@@ -54,6 +55,35 @@ class ReferenceSyncServiceImplTest {
 
   private static final UUID USER = UUID.randomUUID();
   private static final Caller CALLER = new Caller(USER);
+
+  @Test
+  @DisplayName("Every active bank is in the picker; one with no active sender comes with no sender id")
+  void listsBanksWhoseSmsIsNotReadYet() {
+    when(templates.findCurrentTemplateVersion()).thenReturn(7);
+    when(banks.findAll())
+        .thenReturn(List.of(bank("7056", "Commercial Bank", true, false), bank("7719", "National Savings Bank (NSB)", true, false),
+            bank("7047", "Citibank", false, false), bank("7311", "Pan Asia Bank", true, true)));
+    when(senders.findAllByIsActiveTrue()).thenReturn(List.of(sender("7056", "COMBANK")));
+    when(templates.findAllByIsActiveTrue()).thenReturn(List.of(template("7056", "CARD_PURCHASE")));
+    stubDeviceState(null);
+
+    ReferenceSyncResponse response = service.sync(CALLER, "device-1", 5);
+
+    assertEquals(2, response.getSenders().size(), "inactive and pending banks are not listed");
+    assertEquals("COMBANK", response.getSenders().get(0).getSenderId());
+    assertEquals("7719", response.getSenders().get(1).getBankCode());
+    assertEquals("National Savings Bank (NSB)", response.getSenders().get(1).getBankName());
+    assertNull(response.getSenders().get(1).getSenderId(), "no sender id: the phone reads nothing for it");
+  }
+
+  private static BiBank bank(String code, String name, boolean active, boolean pending) {
+    BiBank b = new BiBank();
+    b.setBankCode(code);
+    b.setBankName(name);
+    b.setIsActive(active);
+    b.setIsPending(pending);
+    return b;
+  }
 
   @Test
   @DisplayName("Serves the allowlist and the templates, sorted so two devices see one order")
