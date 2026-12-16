@@ -56,7 +56,9 @@ class BankSmsTemplateSeedTest {
   private static final List<String> LATER =
       List.of(
           "/db/migration/common/V1.20.0__combank_atm_template.sql",
-          "/db/migration/common/V1.23.0__payment_attempts.sql");
+          "/db/migration/common/V1.23.0__payment_attempts.sql",
+          // People's Bank account alerts, switched on directly (not through an admin publish).
+          "/db/migration/common/V1.38.1__peoples_bank_on.sql");
   /** Template drafts for admin review, as bi_config_change rows; checked like live ones. */
   private static final List<String> DRAFTS =
       List.of("/db/migration/common/V1.22.0__draft_bank_templates.sql");
@@ -241,7 +243,8 @@ class BankSmsTemplateSeedTest {
   void nonTransactionsMatchNothing() throws IOException {
     List<Template> templates = allTemplates();
     JsonNode negatives = samples().path("mustNotMatch");
-    assertTrue(negatives.size() >= 33, "must-not-match set has been thinned out");
+    // 32 since People's LPAY transfer moved to the samples (People's is read since V1.38.1).
+    assertTrue(negatives.size() >= 32, "must-not-match set has been thinned out");
     for (JsonNode n : negatives) {
       List<Template> hits = matching(templates, n.path("sms").asText());
       assertTrue(hits.isEmpty(), n.path("why").asText() + " matched " + hits.stream()
@@ -258,7 +261,12 @@ class BankSmsTemplateSeedTest {
         absent.add(t.bank() + " " + t.type());
       }
     }
-    assertEquals(Set.of("7010 ACCOUNT_TXN", "7083 ACCOUNT_TXN", "7083 ACCOUNT_CHARGE", "7010 CASH_CHEQUE_DEBIT"), absent);
+    // People's Bank shows two digits of the account (280-2001****68): never padded to a tail.
+    assertEquals(
+        Set.of(
+            "7010 ACCOUNT_TXN", "7083 ACCOUNT_TXN", "7083 ACCOUNT_CHARGE", "7010 CASH_CHEQUE_DEBIT",
+            "7135 POS_TXN", "7135 ATM_RECEIPT", "7135 CRM_DEPOSIT", "7135 ACCOUNT_TXN"),
+        absent);
   }
 
   @Test

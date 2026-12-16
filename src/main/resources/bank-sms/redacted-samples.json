@@ -7,7 +7,8 @@
     "One marketing message in mustNotMatch was written for this test, and is labelled so.",
     "These are third-party samples: evidence status COMMUNITY_SOURCE_NEEDS_VALIDATION, not MoneyReserve-sourced.",
     "expected.maskedTail null means the device must send no tail. txnDate is omitted where the SMS has no date",
-    "(the template falls back to the SMS received date)."
+    "(the template falls back to the SMS received date).",
+    "People's Bank (7135) account alerts are read since V1.38.1, so its LPAY transfer is a sample now, not a never-read message."
   ],
   "samples": [
     {
@@ -609,6 +610,58 @@
         "merchant": "Transfer to Other Banks",
         "maskedTail": null
       }
+    },
+    {
+      "bankCode": "7135",
+      "messageType": "ACCOUNT_TXN",
+      "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 500.25 (LPAY Tfr @08:58 22/04/2026).[Av_Bal: Rs. 1,046.27 at the time of SMS generated]",
+      "expected": {
+        "amount": "500.25",
+        "currency": "LKR",
+        "direction": "DEBIT",
+        "merchant": "LPAY Tfr",
+        "txnDate": "2026-04-22",
+        "maskedTail": null
+      }
+    },
+    {
+      "bankCode": "7135",
+      "messageType": "POS_TXN",
+      "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 190.00 (POS @20:30 13/04/2026 at Dissanayaka Super Center).[Av_Bal: Rs. 5,852.68 as of SMS]",
+      "expected": {
+        "amount": "190.00",
+        "currency": "LKR",
+        "direction": "DEBIT",
+        "merchant": "Dissanayaka Super Center",
+        "txnDate": "2026-04-13",
+        "maskedTail": null
+      }
+    },
+    {
+      "bankCode": "7135",
+      "messageType": "ATM_RECEIPT",
+      "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 6,005.00 (ATM @13:34 07/04/2026 at Pothuhera).[Av_Bal: Rs. 5,428.68 as of SMS]",
+      "expected": {
+        "amount": "6005.00",
+        "currency": "LKR",
+        "direction": "DEBIT",
+        "merchant": "Pothuhera",
+        "txnDate": "2026-04-07",
+        "maskedTail": null
+      }
+    },
+    {
+      "bankCode": "7135",
+      "messageType": "CRM_DEPOSIT",
+      "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been Credited by Rs. 5,000.00 (CDM @13:01 12/04/2026 at Gampola).[Av_Bal: Rs. 6,042.68 as of SMS]",
+      "expected": {
+        "amount": "5000.00",
+        "currency": "LKR",
+        "direction": "CREDIT",
+        "merchant": "Gampola",
+        "txnDate": "2026-04-12",
+        "maskedTail": null
+      }
     }
   ],
   "mustNotMatch": [
@@ -715,10 +768,6 @@
     {
       "why": "TRUNCATED",
       "sms": "A Transaction for LKR 1.02 has been debit ed to Ac No:01902XXXXX45 on 04/07/26 07:37:54 ."
-    },
-    {
-      "why": "OUT OF SCOPE (People's)",
-      "sms": "Dear Sir/Madam, Your A/C 280-2001****68 has been debited by Rs. 500.25 (LPAY Tfr @08:58 22/04/2026).[Av_Bal: Rs. 1,046.27 at the time of SMS generated]"
     },
     {
       "why": "OUT OF SCOPE (People's)",

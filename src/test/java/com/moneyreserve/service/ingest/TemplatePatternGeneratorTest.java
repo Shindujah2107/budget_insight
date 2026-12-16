@@ -122,7 +122,8 @@ class TemplatePatternGeneratorTest {
       assertNotNull(v, s.bankCode() + " " + s.messageType() + " not read by " + r.pattern());
       checked++;
     }
-    assertEquals(20, checked);
+    // 24 with People's Bank's four account alerts (V1.38.1).
+    assertEquals(24, checked);
   }
 
   /** The hand-checked merchant of a stored sample. */
